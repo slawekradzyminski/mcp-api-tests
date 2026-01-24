@@ -4,7 +4,12 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ApiTestingConfig } from '../src/apiTestingTools.js';
-import { buildRequestUrl, parseAllowedHosts, performApiRequest } from '../src/apiTestingTools.js';
+import {
+  assertResponse,
+  buildRequestUrl,
+  parseAllowedHosts,
+  performApiRequest
+} from '../src/apiTestingTools.js';
 
 describe('apiTestingTools', () => {
   let baseUrl: string;
@@ -60,5 +65,27 @@ describe('apiTestingTools', () => {
     const response = await performApiRequest({ method: 'GET', url: '/ok' }, config);
     expect(response.status).toBe(200);
     expect(response.bodyJson).toEqual({ status: 'ok', id: 42 });
+  });
+
+  it('asserts JSON pointer expectations', () => {
+    const result = assertResponse(
+      {
+        status: 200,
+        ok: true,
+        headers: { 'content-type': 'application/json' },
+        bodyText: JSON.stringify({ data: { message: 'hello' } }),
+        bodyJson: { data: { message: 'hello' } },
+        timingMs: 10,
+        url: `${baseUrl}/ok`,
+        method: 'GET',
+        bodyBytes: 20
+      },
+      {
+        status: 200,
+        jsonPath: [{ path: '/data/message', contains: 'hell' }]
+      }
+    );
+
+    expect(result.pass).toBe(true);
   });
 });

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 export type ApiRequestInput = {
   method: string;
   url: string;
@@ -18,6 +20,25 @@ export type ApiResponse = {
   url: string;
   method: string;
   bodyBytes: number;
+};
+
+export type JsonPathExpectation = {
+  path: string;
+  equals?: unknown;
+  contains?: string;
+  exists?: boolean;
+};
+
+export type ApiAssertExpectations = {
+  status?: number | number[];
+  headerContains?: Record<string, string>;
+  bodyContains?: string | string[];
+  jsonPath?: JsonPathExpectation[];
+};
+
+export type ApiAssertResult = {
+  pass: boolean;
+  failures: string[];
 };
 
 export type ApiTestingConfig = {
@@ -85,10 +106,15 @@ const normalizeHeaders = (headers?: Record<string, string>): Record<string, stri
   return normalized;
 };
 
-const mergeHeaders = (base: Record<string, string>): Headers => {
+const mergeHeaders = (base: Record<string, string>, override?: Record<string, string>): Headers => {
   const headers = new Headers();
   for (const [key, value] of Object.entries(base)) {
     headers.set(key, value);
+  }
+  if (override) {
+    for (const [key, value] of Object.entries(override)) {
+      headers.set(key, value);
+    }
   }
   return headers;
 };
@@ -219,4 +245,105 @@ export const performApiRequest = async (
   } finally {
     clearTimeout(timeout);
   }
+};
+
+const resolveJsonPointer = (value: unknown, pointer: string): unknown => {
+  if (!pointer.startsWith('/')) {
+    throw new Error(`JSON pointer must start with \"/\": ${pointer}`);
+  }
+  const parts = pointer
+    .split('/')
+    .slice(1)
+    .map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~'));
+
+  let current: unknown = value;
+  for (const part of parts) {
+    if (current === null || current === undefined) {
+      return undefined;
+    }
+    if (Array.isArray(current)) {
+      const index = Number.parseInt(part, 10);
+      current = Number.isNaN(index) ? undefined : current[index];
+    } else if (typeof current === 'object') {
+      current = (current as Record<string, unknown>)[part];
+    } else {
+      return undefined;
+    }
+  }
+  return current;
+};
+
+export const assertResponse = (
+  response: ApiResponse,
+  expectations: ApiAssertExpectations
+): ApiAssertResult => {
+  const failures: string[] = [];
+
+  if (expectations.status !== undefined) {
+    const allowed = Array.isArray(expectations.status) ? expectations.status : [expectations.status];
+    if (!allowed.includes(response.status)) {
+      failures.push(`Expected status ${allowed.join(', ')}, got ${response.status}`);
+    }
+  }
+
+  if (expectations.headerContains) {
+    for (const [key, value] of Object.entries(expectations.headerContains)) {
+      const actual = response.headers[key.toLowerCase()];
+      if (!actual || !actual.includes(value)) {
+        failures.push(`Expected header ${key} to include \"${value}\", got \"${actual ?? ''}\"`);
+      }
+    }
+  }
+
+  if (expectations.bodyContains) {
+    const expectedValues = Array.isArray(expectations.bodyContains)
+      ? expectations.bodyContains
+      : [expectations.bodyContains];
+    for (const value of expectedValues) {
+      if (!response.bodyText.includes(value)) {
+        failures.push(`Expected body to include \"${value}\"`);
+      }
+    }
+  }
+
+  if (expectations.jsonPath && expectations.jsonPath.length > 0) {
+    const JSON_PARSE_FAILED = Symbol('json-parse-failed');
+    const bodyJson =
+      response.bodyJson ??
+      (() => {
+        try {
+          return JSON.parse(response.bodyText);
+        } catch {
+          return JSON_PARSE_FAILED;
+        }
+      })();
+
+    if (bodyJson === JSON_PARSE_FAILED) {
+      failures.push('Expected JSON body but none was parsed.');
+    } else {
+      for (const expectation of expectations.jsonPath) {
+        const actual = resolveJsonPointer(bodyJson, expectation.path);
+        if (expectation.exists === true && actual === undefined) {
+          failures.push(`Expected JSON pointer ${expectation.path} to exist`);
+        }
+        if (expectation.equals !== undefined && !isDeepStrictEqual(actual, expectation.equals)) {
+          failures.push(
+            `Expected JSON pointer ${expectation.path} to equal ${JSON.stringify(
+              expectation.equals
+            )}, got ${JSON.stringify(actual)}`
+          );
+        }
+        if (
+          expectation.contains !== undefined &&
+          (typeof actual !== 'string' || !actual.includes(expectation.contains))
+        ) {
+          failures.push(
+            `Expected JSON pointer ${expectation.path} to contain \"${expectation.contains}\"`
+          );
+        }
+      }
+    }
+  }
+
+  return { pass: failures.length === 0, failures };
 };

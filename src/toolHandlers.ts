@@ -1,10 +1,11 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
-import type { ApiRequestInput } from './apiTestingTools.js';
+import type { ApiAssertExpectations, ApiRequestInput, ApiResponse } from './apiTestingTools.js';
+import { assertResponse } from './apiTestingTools.js';
 import type { RuntimeConfig } from './config.js';
 import { buildApiTestingConfig } from './config.js';
-import { apiRequestSchema, apiResponseSchema } from './schemas.js';
+import { apiAssertSchema, apiRequestSchema, apiResponseSchema } from './schemas.js';
 import { apiRequestSummary, performApiRequestWithConfig } from './toolRuntime.js';
 
 type ToolContext = {
@@ -26,6 +27,27 @@ export const registerApiTestingTools = (server: McpServer, context: ToolContext)
       return {
         content: [{ type: 'text', text: apiRequestSummary(response) }],
         structuredContent: response
+      };
+    }
+  );
+
+  server.registerTool(
+    'api.assert',
+    {
+      title: 'API Assertion',
+      description: 'Assert expectations against an API response.',
+      inputSchema: apiAssertSchema
+    },
+    async ({ response, expectations }): Promise<CallToolResult> => {
+      const result = assertResponse(response as ApiResponse, expectations as ApiAssertExpectations);
+      return {
+        content: [
+          {
+            type: 'text',
+            text: result.pass ? 'Assertions passed.' : `Assertions failed:\n- ${result.failures.join('\n- ')}`
+          }
+        ],
+        structuredContent: result
       };
     }
   );
