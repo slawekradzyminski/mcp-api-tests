@@ -9,5 +9,6 @@
 
 ## Test Commands
 
-- Unit tests: `corepack pnpm test`
-- E2E (requires app on `http://localhost:4001`): `corepack pnpm test:e2e`
+- Unit tests: `pnpm test`
+- Build: `pnpm typecheck:strict`
+- E2E (requires app on `http://localhost:4001`): `pnpm test:e2e`
