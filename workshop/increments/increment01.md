@@ -21,7 +21,7 @@ Create a minimal MCP server process that starts and listens on HTTP, with config
 
 ## Acceptance criteria
 - Running `pnpm run server` starts an HTTP server.
-- Missing required env (`MCP_API_TEST_ALLOWED_HOSTS`) fails fast with a clear error.
+- Logs warn if `MCP_API_TEST_ALLOWED_HOSTS` is missing or empty.
 - Logs include the bound host/port.
 
 ## Notes for learners
