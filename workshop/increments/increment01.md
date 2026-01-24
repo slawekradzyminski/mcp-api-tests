@@ -20,7 +20,7 @@ Create a minimal MCP server process that starts and listens on HTTP, with config
 - `src/config.ts`
 
 ## Acceptance criteria
-- Running `pnpm run server` starts an HTTP server.
+- Running `npm run server` starts an HTTP server.
 - Logs warn if `MCP_API_TEST_ALLOWED_HOSTS` is missing or empty.
 - Logs include the bound host/port.
 
@@ -29,4 +29,4 @@ Create a minimal MCP server process that starts and listens on HTTP, with config
 - Keep config parsing and validation isolated.
 
 ## Suggested verification
-- `pnpm run server` with and without `MCP_API_TEST_ALLOWED_HOSTS`.
+- `npm run server` with and without `MCP_API_TEST_ALLOWED_HOSTS`.

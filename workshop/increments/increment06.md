@@ -25,7 +25,7 @@ Add `api-docs` resource, an exploratory prompt, and test coverage including opti
 ## Acceptance criteria
 - `api-docs` returns file contents or a helpful error message when unset.
 - `exploratory-api-plan` prompt embeds base URL and focus areas.
-- Unit tests pass with `pnpm test`.
+- Unit tests pass with `npm test`.
 - E2E tests pass when the demo app is running and allowlist includes localhost.
 
 ## Notes for learners
@@ -33,5 +33,5 @@ Add `api-docs` resource, an exploratory prompt, and test coverage including opti
 - Avoid hard-coding URLs; prefer config and relative paths.
 
 ## Suggested verification
-- `pnpm test`
-- `MCP_API_TEST_ALLOWED_HOSTS="localhost:4001" MCP_API_TEST_BASE_URL="http://localhost:4001" pnpm test:e2e`
+- `npm test`
+- `MCP_API_TEST_ALLOWED_HOSTS="localhost:4001" MCP_API_TEST_BASE_URL="http://localhost:4001" npm run test:e2e`
