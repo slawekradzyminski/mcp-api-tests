@@ -32,3 +32,10 @@ Enable multi-step collections and persistent auth headers per MCP session.
 ## Suggested verification
 - Unit tests for collections with and without continue-on-error.
 - Unit tests for auth header persistence.
+
+## Reference alignment checklist
+- Collections accept `steps[]` with optional `name`, `request`, and optional `assert`.
+- Request input supports `query`, per-request `timeoutMs`, and `followRedirects`.
+- Collection results include per-step request/response/assert and an overall `pass`.
+- `continueOnError=false` stops at the first failing step; `true` continues and still returns a deterministic summary.
+- Auth headers are normalized to lowercase and merged with per-request headers.
