@@ -27,16 +27,4 @@ By the final increment, learners will have a production-ready MCP API testing se
 - Each increment adds tests (or refines existing ones) and should keep `pnpm test` and `pnpm typecheck:strict` passing for that branch.
 - Compare each branch to `main` to see the final shape.
 
-## Reference files
-
-- Server bootstrap: `src/apiTestingServer.ts`
-- HTTP handlers: `src/httpHandlers.ts`
-- Runtime config: `src/config.ts`
-- Tools: `src/toolHandlers.ts`
-- Tool runtime helpers: `src/toolRuntime.ts`
-- Core HTTP/assert logic: `src/apiTestingTools.ts`
-- Schemas: `src/schemas.ts`
-- Session store: `src/sessionStore.ts`
-- Tests: `test/*.test.ts` and `test/e2e/*.e2e.test.ts`
-
 See `workshop/increments/increment01.md` to begin.
