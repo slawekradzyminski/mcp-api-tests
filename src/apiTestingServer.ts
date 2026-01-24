@@ -7,15 +7,18 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { loadRuntimeConfig } from './config.js';
 import { createMcpDeleteHandler, createMcpGetHandler, createMcpPostHandler } from './httpHandlers.js';
 import { createSessionStore } from './sessionStore.js';
+import { registerApiTestingTools } from './toolHandlers.js';
 
 const runtimeConfig = loadRuntimeConfig();
 const sessionStore = createSessionStore();
 
 const createServer = () => {
-  return new McpServer(
+  const server = new McpServer(
     { name: 'api-testing-server', version: '1.0.0' },
     { capabilities: { logging: {} } }
   );
+  registerApiTestingTools(server, { runtimeConfig });
+  return server;
 };
 
 const app = express();

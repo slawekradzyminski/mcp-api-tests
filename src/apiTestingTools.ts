@@ -1,0 +1,222 @@
+export type ApiRequestInput = {
+  method: string;
+  url: string;
+  headers?: Record<string, string>;
+  query?: Record<string, string>;
+  body?: unknown;
+  timeoutMs?: number;
+  followRedirects?: boolean;
+};
+
+export type ApiResponse = {
+  status: number;
+  ok: boolean;
+  headers: Record<string, string>;
+  bodyText: string;
+  bodyJson?: unknown;
+  timingMs: number;
+  url: string;
+  method: string;
+  bodyBytes: number;
+};
+
+export type ApiTestingConfig = {
+  baseUrl?: string;
+  allowedHosts: Set<string>;
+  timeoutMs: number;
+  maxBodyBytes: number;
+  allowedMethods: Set<string>;
+};
+
+const JSON_MIME_RE = /\bapplication\/([a-z.+-]*\+)?json\b/i;
+
+export const parseAllowedHosts = (value: string | undefined): Set<string> => {
+  if (!value) {
+    return new Set();
+  }
+  const entries = value
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  return new Set(entries);
+};
+
+export const isAllowedUrl = (url: URL, allowlist: Set<string>): boolean => {
+  if (allowlist.size === 0) {
+    return false;
+  }
+  const host = url.host.toLowerCase();
+  const hostname = url.hostname.toLowerCase();
+  return allowlist.has(host) || allowlist.has(hostname);
+};
+
+export const buildRequestUrl = (inputUrl: string, baseUrl?: string, query?: Record<string, string>): URL => {
+  let url: URL;
+  if (inputUrl.startsWith('http://') || inputUrl.startsWith('https://')) {
+    url = new URL(inputUrl);
+  } else {
+    if (!baseUrl) {
+      throw new Error('Relative URL requires MCP_API_TEST_BASE_URL to be set.');
+    }
+    url = new URL(inputUrl, baseUrl);
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`Unsupported protocol: ${url.protocol}`);
+  }
+
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      url.searchParams.set(key, value);
+    }
+  }
+
+  return url;
+};
+
+const normalizeHeaders = (headers?: Record<string, string>): Record<string, string> => {
+  const normalized: Record<string, string> = {};
+  if (!headers) {
+    return normalized;
+  }
+  for (const [key, value] of Object.entries(headers)) {
+    normalized[key.toLowerCase()] = String(value);
+  }
+  return normalized;
+};
+
+const mergeHeaders = (base: Record<string, string>): Headers => {
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(base)) {
+    headers.set(key, value);
+  }
+  return headers;
+};
+
+const coerceBody = (body: unknown, headers: Headers): string | undefined => {
+  if (body === undefined || body === null) {
+    return undefined;
+  }
+
+  if (typeof body === 'string') {
+    return body;
+  }
+
+  if (body instanceof ArrayBuffer) {
+    return Buffer.from(body).toString('utf8');
+  }
+
+  if (typeof body === 'object') {
+    if (!headers.has('content-type')) {
+      headers.set('content-type', 'application/json');
+    }
+    return JSON.stringify(body);
+  }
+
+  return String(body);
+};
+
+const readResponseBody = async (
+  response: Response,
+  maxBodyBytes: number
+): Promise<{ text: string; bytes: number }> => {
+  const contentLengthHeader = response.headers.get('content-length');
+  if (contentLengthHeader) {
+    const contentLength = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(contentLength) && contentLength > maxBodyBytes) {
+      throw new Error(`Response body exceeds max size of ${maxBodyBytes} bytes.`);
+    }
+  }
+
+  if (!response.body) {
+    return { text: '', bytes: 0 };
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    if (value) {
+      total += value.length;
+      if (total > maxBodyBytes) {
+        throw new Error(`Response body exceeds max size of ${maxBodyBytes} bytes.`);
+      }
+      chunks.push(value);
+    }
+  }
+
+  const buffer = Buffer.concat(chunks);
+  return { text: buffer.toString('utf8'), bytes: buffer.length };
+};
+
+export const performApiRequest = async (
+  input: ApiRequestInput,
+  config: ApiTestingConfig
+): Promise<ApiResponse> => {
+  const method = input.method.toUpperCase();
+  if (!config.allowedMethods.has(method)) {
+    throw new Error(`HTTP method not allowed: ${method}`);
+  }
+
+  const url = buildRequestUrl(input.url, config.baseUrl, input.query);
+
+  if (!isAllowedUrl(url, config.allowedHosts)) {
+    throw new Error(`URL host not in allowlist: ${url.host}`);
+  }
+
+  const requestHeaders = normalizeHeaders(input.headers);
+  const headers = mergeHeaders(requestHeaders);
+  const body = coerceBody(input.body, headers);
+
+  const timeoutMs = input.timeoutMs ?? config.timeoutMs;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const start = Date.now();
+
+  try {
+    const response = await fetch(url, {
+      method,
+      headers,
+      body,
+      redirect: input.followRedirects === false ? 'manual' : 'follow',
+      signal: controller.signal
+    });
+
+    const { text, bytes } = await readResponseBody(response, config.maxBodyBytes);
+    const timingMs = Date.now() - start;
+    const responseHeaders: Record<string, string> = {};
+    for (const [key, value] of response.headers.entries()) {
+      responseHeaders[key.toLowerCase()] = value;
+    }
+
+    const contentType = response.headers.get('content-type') ?? '';
+    let bodyJson: unknown;
+    if (JSON_MIME_RE.test(contentType)) {
+      try {
+        bodyJson = JSON.parse(text);
+      } catch {
+        bodyJson = undefined;
+      }
+    }
+
+    return {
+      status: response.status,
+      ok: response.ok,
+      headers: responseHeaders,
+      bodyText: text,
+      bodyJson,
+      timingMs,
+      url: url.toString(),
+      method,
+      bodyBytes: bytes
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+};
