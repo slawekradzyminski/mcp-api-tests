@@ -30,3 +30,10 @@ Add `api.assert` for validating status, headers, body substrings, and JSON point
 
 ## Suggested verification
 - Unit tests for `assertResponse` with JSON pointers.
+
+## Reference alignment checklist
+- Assertion input uses `expectations` with `status`, `headerContains`, `bodyContains`, and `jsonPath`.
+- JSON pointer resolution follows RFC 6901 rules and supports arrays/objects.
+- `equals` uses deep equality (not strict identity) for objects/arrays.
+- JSON parse failures are reported as assertion failures (not thrown errors).
+- Tool output includes `pass` plus a list of failure messages.
