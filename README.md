@@ -7,8 +7,8 @@ To build the full MCP API testing server, start with `increment01-bootstrap` and
 ## Quickstart (starter only)
 
 ```bash
-pnpm install
-pnpm run server
+npm install
+npm run server
 ```
 
 The `/mcp` endpoint is a placeholder until you complete increment01.

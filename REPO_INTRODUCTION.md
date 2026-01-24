@@ -8,7 +8,7 @@ The `main` branch includes only:
 
 - A minimal Express server with a placeholder `/mcp` endpoint in `src/apiTestingServer.ts`.
 - Workshop documentation in `workshop/`.
-- A starter test (`test/starter.test.ts`) so `pnpm test` passes.
+- A starter test (`test/starter.test.ts`) so `npm test` passes.
 
 This means **increment01 is the first real implementation step**: learners will build a minimal MCP server bootstrap and environment configuration.
 
@@ -106,4 +106,4 @@ This section summarizes the theory you should understand at each increment and h
 1. Start from `main`.
 2. Implement increment01 to reach the state of `increment01-bootstrap`.
 3. Continue sequentially through increments.
-4. Use `pnpm test` and `pnpm typecheck:strict` at each step to validate progress.
+4. Use `npm test` and `npm run typecheck:strict` at each step to validate progress.
