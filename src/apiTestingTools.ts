@@ -41,12 +41,32 @@ export type ApiAssertResult = {
   failures: string[];
 };
 
+export type ApiCollectionStep = {
+  name?: string;
+  request: ApiRequestInput;
+  assert?: ApiAssertExpectations;
+};
+
+export type ApiCollectionResult = {
+  pass: boolean;
+  steps: Array<{
+    name?: string;
+    request: ApiRequestInput;
+    response?: ApiResponse;
+    assert?: ApiAssertResult;
+  }>;
+};
+
 export type ApiTestingConfig = {
   baseUrl?: string;
   allowedHosts: Set<string>;
   timeoutMs: number;
   maxBodyBytes: number;
   allowedMethods: Set<string>;
+};
+
+export type ApiAuthState = {
+  headers: Record<string, string>;
 };
 
 const JSON_MIME_RE = /\bapplication\/([a-z.+-]*\+)?json\b/i;
@@ -183,7 +203,8 @@ const readResponseBody = async (
 
 export const performApiRequest = async (
   input: ApiRequestInput,
-  config: ApiTestingConfig
+  config: ApiTestingConfig,
+  authState?: ApiAuthState
 ): Promise<ApiResponse> => {
   const method = input.method.toUpperCase();
   if (!config.allowedMethods.has(method)) {
@@ -197,7 +218,8 @@ export const performApiRequest = async (
   }
 
   const requestHeaders = normalizeHeaders(input.headers);
-  const headers = mergeHeaders(requestHeaders);
+  const authHeaders = normalizeHeaders(authState?.headers);
+  const headers = mergeHeaders(authHeaders, requestHeaders);
   const body = coerceBody(input.body, headers);
 
   const timeoutMs = input.timeoutMs ?? config.timeoutMs;
@@ -249,7 +271,7 @@ export const performApiRequest = async (
 
 const resolveJsonPointer = (value: unknown, pointer: string): unknown => {
   if (!pointer.startsWith('/')) {
-    throw new Error(`JSON pointer must start with \"/\": ${pointer}`);
+    throw new Error(`JSON pointer must start with "/": ${pointer}`);
   }
   const parts = pointer
     .split('/')
@@ -290,7 +312,7 @@ export const assertResponse = (
     for (const [key, value] of Object.entries(expectations.headerContains)) {
       const actual = response.headers[key.toLowerCase()];
       if (!actual || !actual.includes(value)) {
-        failures.push(`Expected header ${key} to include \"${value}\", got \"${actual ?? ''}\"`);
+        failures.push(`Expected header ${key} to include "${value}", got "${actual ?? ''}"`);
       }
     }
   }
@@ -301,7 +323,7 @@ export const assertResponse = (
       : [expectations.bodyContains];
     for (const value of expectedValues) {
       if (!response.bodyText.includes(value)) {
-        failures.push(`Expected body to include \"${value}\"`);
+        failures.push(`Expected body to include "${value}"`);
       }
     }
   }
@@ -337,13 +359,48 @@ export const assertResponse = (
           expectation.contains !== undefined &&
           (typeof actual !== 'string' || !actual.includes(expectation.contains))
         ) {
-          failures.push(
-            `Expected JSON pointer ${expectation.path} to contain \"${expectation.contains}\"`
-          );
+          failures.push(`Expected JSON pointer ${expectation.path} to contain "${expectation.contains}"`);
         }
       }
     }
   }
 
   return { pass: failures.length === 0, failures };
+};
+
+export const runCollection = async (
+  steps: ApiCollectionStep[],
+  config: ApiTestingConfig,
+  authState?: ApiAuthState,
+  continueOnError = false
+): Promise<ApiCollectionResult> => {
+  const results: ApiCollectionResult['steps'] = [];
+  let overallPass = true;
+
+  for (const step of steps) {
+    try {
+      const response = await performApiRequest(step.request, config, authState);
+      const assertResult = step.assert ? assertResponse(response, step.assert) : undefined;
+      if (assertResult && !assertResult.pass) {
+        overallPass = false;
+        if (!continueOnError) {
+          results.push({ name: step.name, request: step.request, response, assert: assertResult });
+          break;
+        }
+      }
+      results.push({ name: step.name, request: step.request, response, assert: assertResult });
+    } catch (error) {
+      overallPass = false;
+      results.push({
+        name: step.name,
+        request: step.request,
+        assert: { pass: false, failures: [error instanceof Error ? error.message : String(error)] }
+      });
+      if (!continueOnError) {
+        break;
+      }
+    }
+  }
+
+  return { pass: overallPass, steps: results };
 };

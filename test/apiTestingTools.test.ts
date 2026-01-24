@@ -8,7 +8,8 @@ import {
   assertResponse,
   buildRequestUrl,
   parseAllowedHosts,
-  performApiRequest
+  performApiRequest,
+  runCollection
 } from '../src/apiTestingTools.js';
 
 describe('apiTestingTools', () => {
@@ -87,5 +88,23 @@ describe('apiTestingTools', () => {
     );
 
     expect(result.pass).toBe(true);
+  });
+
+  it('runs collections with assertions', async () => {
+    const result = await runCollection(
+      [
+        {
+          name: 'ok',
+          request: { method: 'GET', url: '/ok' },
+          assert: { status: 200, jsonPath: [{ path: '/status', equals: 'ok' }] }
+        }
+      ],
+      config,
+      undefined,
+      false
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.steps[0]?.assert?.pass).toBe(true);
   });
 });

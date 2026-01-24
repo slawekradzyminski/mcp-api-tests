@@ -17,7 +17,7 @@ const createServer = () => {
     { name: 'api-testing-server', version: '1.0.0' },
     { capabilities: { logging: {} } }
   );
-  registerApiTestingTools(server, { runtimeConfig });
+  registerApiTestingTools(server, { runtimeConfig, sessions: sessionStore });
   return server;
 };
 

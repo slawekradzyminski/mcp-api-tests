@@ -61,8 +61,3 @@ export const apiAuthSetSchema = {
 export const apiAuthClearSchema = {
   names: z.array(z.string()).optional()
 };
-
-export const exploratoryPromptArgsSchema = {
-  baseUrl: z.string().optional(),
-  focus: z.string().optional()
-};

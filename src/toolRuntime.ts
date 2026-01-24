@@ -1,4 +1,4 @@
-import type { ApiRequestInput, ApiResponse, ApiTestingConfig } from './apiTestingTools.js';
+import type { ApiAuthState, ApiRequestInput, ApiResponse, ApiTestingConfig } from './apiTestingTools.js';
 import { performApiRequest } from './apiTestingTools.js';
 
 export const apiRequestSummary = (response: ApiResponse): string =>
@@ -6,5 +6,6 @@ export const apiRequestSummary = (response: ApiResponse): string =>
 
 export const performApiRequestWithConfig = async (
   input: ApiRequestInput,
-  config: ApiTestingConfig
-): Promise<ApiResponse> => performApiRequest(input, config);
+  config: ApiTestingConfig,
+  authState?: ApiAuthState
+): Promise<ApiResponse> => performApiRequest(input, config, authState);
