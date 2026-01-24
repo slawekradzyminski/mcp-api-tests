@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
-import { registerApiTestingTools } from '../src/toolHandlers.js';
+import { registerApiDocsResource, registerApiTestingTools } from '../src/toolHandlers.js';
 import type { RuntimeConfig } from '../src/config.js';
 import { createSessionStore } from '../src/sessionStore.js';
 
@@ -13,15 +13,26 @@ type ToolDefinition = {
 
 const createServerStub = () => {
   const tools: ToolDefinition[] = [];
+  const resources: Array<{ name: string; handler: (uri: URL) => Promise<unknown> }> = [];
   return {
     tools,
+    resources,
     registerTool(
       name: string,
       _meta: Record<string, unknown>,
       handler: (args: Record<string, unknown>, extra: { sessionId?: string }) => Promise<CallToolResult>
     ) {
       tools.push({ name, handler });
-    }
+    },
+    registerResource(
+      name: string,
+      _uri: string,
+      _meta: Record<string, unknown>,
+      handler: (uri: URL) => Promise<unknown>
+    ) {
+      resources.push({ name, handler });
+    },
+    registerPrompt() {}
   };
 };
 
@@ -32,7 +43,8 @@ const baseConfig: RuntimeConfig = {
   apiTestAllowedHosts: new Set(['localhost:4001']),
   apiTestTimeoutMs: 1000,
   apiTestMaxBodyBytes: 1024,
-  apiTestAllowedMethods: new Set(['GET'])
+  apiTestAllowedMethods: new Set(['GET']),
+  apiDocsPath: undefined
 };
 
 describe('toolHandlers', () => {
@@ -41,7 +53,8 @@ describe('toolHandlers', () => {
     const sessions = createSessionStore();
     const context = {
       runtimeConfig: baseConfig,
-      sessions
+      sessions,
+      readApiDocs: vi.fn().mockResolvedValue(null)
     };
 
     registerApiTestingTools(server as never, context);
@@ -61,5 +74,25 @@ describe('toolHandlers', () => {
     await authSet!.handler({ headers: { Authorization: 'Token' } }, { sessionId: 'abc' });
     const session = sessions.get('abc');
     expect(session?.authHeaders.authorization).toBe('Token');
+  });
+
+  it('registers api-docs resource and uses reader', async () => {
+    const server = createServerStub();
+    const sessions = createSessionStore();
+    const readApiDocs = vi.fn().mockResolvedValue('{"openapi": "3.0.0"}');
+    const context = {
+      runtimeConfig: baseConfig,
+      sessions,
+      readApiDocs
+    };
+
+    registerApiDocsResource(server as never, context);
+    expect(server.resources[0]?.name).toBe('api-docs');
+
+    const result = await server.resources[0]!.handler(new URL('api-docs://local'));
+    expect(readApiDocs).toHaveBeenCalled();
+    expect(result).toMatchObject({
+      contents: [{ text: '{"openapi": "3.0.0"}' }]
+    });
   });
 });

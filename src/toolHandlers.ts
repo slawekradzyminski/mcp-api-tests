@@ -1,4 +1,4 @@
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult, GetPromptResult, ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import type { ApiAssertExpectations, ApiRequestInput, ApiResponse } from './apiTestingTools.js';
@@ -12,13 +12,15 @@ import {
   apiAuthSetSchema,
   apiCollectionSchema,
   apiRequestSchema,
-  apiResponseSchema
+  apiResponseSchema,
+  exploratoryPromptArgsSchema
 } from './schemas.js';
 import { apiRequestSummary, performApiRequestWithConfig } from './toolRuntime.js';
 
 type ToolContext = {
   runtimeConfig: RuntimeConfig;
   sessions: SessionStore;
+  readApiDocs: (uri: string) => Promise<string | null>;
 };
 
 export const registerApiTestingTools = (server: McpServer, context: ToolContext) => {
@@ -127,6 +129,65 @@ export const registerApiTestingTools = (server: McpServer, context: ToolContext)
       return {
         content: [{ type: 'text', text: 'Auth headers cleared.' }],
         structuredContent: { headers: sessionState.authHeaders }
+      };
+    }
+  );
+};
+
+export const registerApiDocsResource = (server: McpServer, context: ToolContext) => {
+  server.registerResource(
+    'api-docs',
+    'api-docs://local',
+    {
+      title: 'API Documentation',
+      description: 'OpenAPI or API docs text used for agentic testing.',
+      mimeType: 'application/json'
+    },
+    async (uri) => {
+      const text = await context.readApiDocs(uri.href);
+      if (!text) {
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              text: 'API docs not configured. Set MCP_API_TEST_DOCS_PATH.'
+            }
+          ]
+        } satisfies ReadResourceResult;
+      }
+
+      return { contents: [{ uri: uri.href, text }] } satisfies ReadResourceResult;
+    }
+  );
+};
+
+export const registerExploratoryPrompt = (server: McpServer, context: ToolContext) => {
+  server.registerPrompt(
+    'exploratory-api-plan',
+    {
+      title: 'Exploratory API Test Plan',
+      description: 'Generate a focused exploratory API testing plan.',
+      argsSchema: exploratoryPromptArgsSchema
+    },
+    ({ baseUrl, focus }): GetPromptResult => {
+      const url = baseUrl ?? context.runtimeConfig.apiTestBaseUrl ?? '<base-url>';
+      const focusArea = focus ? `Focus areas: ${focus}` : 'Focus on critical auth and error paths.';
+      return {
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: [
+                'Create an exploratory API test plan for the service.',
+                `Base URL: ${url}`,
+                focusArea,
+                'Use the api-docs resource and call api.request for discovery.',
+                'Start with authentication endpoints if present.'
+              ].join('\n')
+            }
+          }
+        ]
       };
     }
   );

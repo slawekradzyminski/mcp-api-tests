@@ -17,7 +17,8 @@ describe('config', () => {
       MCP_API_TEST_ALLOWED_HOSTS: 'localhost:1234,example.com',
       MCP_API_TEST_TIMEOUT_MS: '5000',
       MCP_API_TEST_MAX_BODY_BYTES: '2048',
-      MCP_API_TEST_ALLOWED_METHODS: 'get,post'
+      MCP_API_TEST_ALLOWED_METHODS: 'get,post',
+      MCP_API_TEST_DOCS_PATH: '/tmp/docs.json'
     });
 
     expect(config.mcpPort).toBe(4000);
@@ -27,6 +28,7 @@ describe('config', () => {
     expect(config.apiTestTimeoutMs).toBe(5000);
     expect(config.apiTestMaxBodyBytes).toBe(2048);
     expect(config.apiTestAllowedMethods.has('GET')).toBe(true);
+    expect(config.apiDocsPath).toBe('/tmp/docs.json');
   });
 
   it('builds api testing config', () => {

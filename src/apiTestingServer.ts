@@ -1,23 +1,39 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 import express from 'express';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
 import { loadRuntimeConfig } from './config.js';
+import { buildRequestUrl } from './apiTestingTools.js';
 import { createMcpDeleteHandler, createMcpGetHandler, createMcpPostHandler } from './httpHandlers.js';
+import {
+  registerApiDocsResource,
+  registerApiTestingTools,
+  registerExploratoryPrompt
+} from './toolHandlers.js';
 import { createSessionStore } from './sessionStore.js';
-import { registerApiTestingTools } from './toolHandlers.js';
 
 const runtimeConfig = loadRuntimeConfig();
 const sessionStore = createSessionStore();
+
+const readApiDocs = async (_uri: string) => {
+  if (!runtimeConfig.apiDocsPath) {
+    return null;
+  }
+  return await readFile(runtimeConfig.apiDocsPath, 'utf8');
+};
 
 const createServer = () => {
   const server = new McpServer(
     { name: 'api-testing-server', version: '1.0.0' },
     { capabilities: { logging: {} } }
   );
-  registerApiTestingTools(server, { runtimeConfig, sessions: sessionStore });
+  const toolContext = { runtimeConfig, sessions: sessionStore, readApiDocs };
+  registerApiTestingTools(server, toolContext);
+  registerApiDocsResource(server, toolContext);
+  registerExploratoryPrompt(server, toolContext);
   return server;
 };
 
@@ -61,6 +77,16 @@ app.listen(runtimeConfig.mcpPort, runtimeConfig.mcpHost, (error) => {
   );
   if (runtimeConfig.apiTestAllowedHosts.size === 0) {
     console.warn('MCP_API_TEST_ALLOWED_HOSTS is empty; api.request will reject all URLs.');
+  }
+  if (runtimeConfig.apiTestBaseUrl) {
+    try {
+      const base = buildRequestUrl('/', runtimeConfig.apiTestBaseUrl);
+      console.log(`Base URL: ${base.toString()}`);
+    } catch (error) {
+      console.warn(
+        `Invalid MCP_API_TEST_BASE_URL: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   }
 });
 

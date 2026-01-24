@@ -13,6 +13,7 @@ export type RuntimeConfig = {
   apiTestTimeoutMs: number;
   apiTestMaxBodyBytes: number;
   apiTestAllowedMethods: Set<string>;
+  apiDocsPath?: string;
 };
 
 export const parseAllowedMethods = (value: string | undefined): Set<string> => {
@@ -34,6 +35,7 @@ export const loadRuntimeConfig = (env: NodeJS.ProcessEnv = process.env): Runtime
     mcpPort,
     mcpHost,
     apiTestBaseUrl: env.MCP_API_TEST_BASE_URL,
+    apiDocsPath: env.MCP_API_TEST_DOCS_PATH,
     apiTestAllowedHosts: parseAllowedHosts(env.MCP_API_TEST_ALLOWED_HOSTS),
     apiTestTimeoutMs,
     apiTestMaxBodyBytes,
