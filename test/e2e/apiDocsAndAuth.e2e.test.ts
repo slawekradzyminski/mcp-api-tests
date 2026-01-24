@@ -98,21 +98,27 @@ describe('E2E API checks (via MCP server)', () => {
     };
   };
 
-  const getStatus = (result: {
-    content: Array<{ type: string; text?: string }>;
-    structuredContent?: Record<string, unknown>;
-    isError?: boolean;
-  }) => {
-    const structured = result.structuredContent;
+  const getStatus = (result: unknown) => {
+    const payload = result as {
+      content?: Array<{ type: string; text?: string }>;
+      structuredContent?: Record<string, unknown>;
+      isError?: boolean;
+      toolResult?: {
+        content?: Array<{ type: string; text?: string }>;
+        structuredContent?: Record<string, unknown>;
+      };
+    };
+    const structured = payload.structuredContent ?? payload.toolResult?.structuredContent;
     if (structured && typeof structured.status === 'number') {
       return structured.status;
     }
-    const text = result.content.find((item) => item.type === 'text')?.text ?? '';
+    const content = payload.content ?? payload.toolResult?.content ?? [];
+    const text = content.find((item) => item.type === 'text')?.text ?? '';
     const match = text.match(/->\s(\d{3})\b/);
     if (match) {
       return Number.parseInt(match[1], 10);
     }
-    const summary = JSON.stringify({ text, structured, isError: result.isError, content: result.content });
+    const summary = JSON.stringify({ text, structured, isError: payload.isError, content });
     throw new Error(`Unable to determine status from MCP tool result: ${summary}`);
   };
 

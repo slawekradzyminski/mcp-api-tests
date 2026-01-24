@@ -4,9 +4,8 @@ import { readFile } from 'node:fs/promises';
 import express from 'express';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import type { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
-import { buildApiTestingConfig, loadRuntimeConfig } from './config.js';
+import { loadRuntimeConfig } from './config.js';
 import { buildRequestUrl } from './apiTestingTools.js';
 import { createMcpDeleteHandler, createMcpGetHandler, createMcpPostHandler } from './httpHandlers.js';
 import {

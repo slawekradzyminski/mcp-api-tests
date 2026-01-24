@@ -7,7 +7,6 @@ import type { RuntimeConfig } from './config.js';
 import { buildApiTestingConfig } from './config.js';
 import type { SessionStore } from './sessionStore.js';
 import {
-  apiAssertExpectationsSchema,
   apiAssertSchema,
   apiAuthClearSchema,
   apiAuthSetSchema,
@@ -36,7 +35,8 @@ export const registerApiTestingTools = (server: McpServer, context: ToolContext)
     async (input, extra): Promise<CallToolResult> => {
       const config = buildApiTestingConfig(context.runtimeConfig);
       const sessionState = context.sessions.get(extra.sessionId ?? '');
-      const response = await performApiRequestWithConfig(input as ApiRequestInput, config, sessionState);
+      const authState = sessionState ? { headers: sessionState.authHeaders } : undefined;
+      const response = await performApiRequestWithConfig(input as ApiRequestInput, config, authState);
       return {
         content: [{ type: 'text', text: apiRequestSummary(response) }],
         structuredContent: response
@@ -75,7 +75,8 @@ export const registerApiTestingTools = (server: McpServer, context: ToolContext)
     async ({ steps, continueOnError }, extra): Promise<CallToolResult> => {
       const config = buildApiTestingConfig(context.runtimeConfig);
       const sessionState = context.sessions.get(extra.sessionId ?? '');
-      const result = await runCollection(steps, config, sessionState, continueOnError ?? false);
+      const authState = sessionState ? { headers: sessionState.authHeaders } : undefined;
+      const result = await runCollection(steps, config, authState, continueOnError ?? false);
       return {
         content: [
           {
