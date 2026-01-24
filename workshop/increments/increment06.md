@@ -35,3 +35,9 @@ Add `api-docs` resource, an exploratory prompt, and test coverage including opti
 ## Suggested verification
 - `npm test`
 - `MCP_API_TEST_ALLOWED_HOSTS="localhost:4001" MCP_API_TEST_BASE_URL="http://localhost:4001" npm run test:e2e`
+
+## Reference alignment checklist
+- `api-docs` resource reads from `MCP_API_TEST_DOCS_PATH` and returns helpful text if unset or unreadable.
+- `exploratory-api-plan` prompt mentions base URL and suggests using the API tools.
+- E2E tests exercise API docs plus auth flows (sign in + sign up) against the demo app.
+- Keep prompt output concise and action-oriented.
