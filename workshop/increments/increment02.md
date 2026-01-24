@@ -32,3 +32,9 @@ Add MCP HTTP transport handlers and create per-session state.
 ## Suggested verification
 - Unit tests for session store.
 - Manual curl against `/mcp` showing session creation and cleanup.
+
+## Reference alignment checklist
+- Use Streamable HTTP transport (`StreamableHTTPServerTransport`) with POST/GET/DELETE handlers.
+- Keep a transport registry keyed by session ID and clean it up on transport close.
+- Ensure session state includes an auth headers map (even if unused yet).
+- Validate session ID presence for GET/DELETE and respond with 400 on missing/invalid.
