@@ -1,151 +1,95 @@
-# MCP TypeScript SDK
+# MCP API Testing Server
 
-> [!IMPORTANT] **This is the `main` branch which contains v2 of the SDK (currently in development, pre-alpha).**
->
-> We anticipate a stable v2 release in Q1 2026. Until then, **v1.x remains the recommended version** for production use. v1.x will continue to receive bug fixes and security updates for at least 6 months after v2 ships to give people time to upgrade.
->
-> For v1 documentation and code, see the [`v1.x` branch](https://github.com/modelcontextprotocol/typescript-sdk/tree/v1.x).
+Minimal MCP server for agentic API testing with an outbound allowlist. This package keeps only the files needed for the API testing use case.
 
-![NPM Version](https://img.shields.io/npm/v/%40modelcontextprotocol%2Fserver) ![NPM Version](https://img.shields.io/npm/v/%40modelcontextprotocol%2Fclient) ![MIT licensed](https://img.shields.io/npm/l/%40modelcontextprotocol%2Fserver)
-
-<details>
-<summary>Table of Contents</summary>
-
-- [Overview](#overview)
-- [Packages](#packages)
-- [Installation](#installation)
-- [Quick Start (runnable examples)](#quick-start-runnable-examples)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [License](#license)
-
-</details>
-
-## Overview
-
-The Model Context Protocol (MCP) allows applications to provide context for LLMs in a standardized way, separating the concerns of providing context from the actual LLM interaction.
-
-This repository contains the TypeScript SDK implementation of the MCP specification and ships:
-
-- MCP **server** libraries (tools/resources/prompts, Streamable HTTP, stdio, auth helpers)
-- MCP **client** libraries (transports, high-level helpers, OAuth helpers)
-- Optional **middleware packages** for specific runtimes/frameworks (Express, Hono, Node.js HTTP)
-- Runnable **examples** (under [`examples/`](examples/))
-
-## Packages
-
-This monorepo publishes split packages:
-
-- **`@modelcontextprotocol/server`**: build MCP servers
-- **`@modelcontextprotocol/client`**: build MCP clients
-
-Both packages have a **required peer dependency** on `zod` for schema validation. The SDK internally imports from `zod/v4`, but remains compatible with projects using Zod v3.25+.
-
-### Middleware packages (optional)
-
-The SDK also publishes small “middleware” packages under [`packages/middleware/`](packages/middleware/) that help you **wire MCP into a specific runtime or web framework**.
-
-They are intentionally thin adapters: they should not introduce new MCP functionality or business logic. See [`packages/middleware/README.md`](packages/middleware/README.md) for details.
-
-- **`@modelcontextprotocol/node`**: Node.js Streamable HTTP transport wrapper for `IncomingMessage` / `ServerResponse`
-- **`@modelcontextprotocol/express`**: Express helpers (app defaults + Host header validation)
-- **`@modelcontextprotocol/hono`**: Hono helpers (app defaults + JSON body parsing hook + Host header validation)
-
-## Installation
-
-### Server
-
-```bash
-npm install @modelcontextprotocol/server zod
-```
-
-### Client
-
-```bash
-npm install @modelcontextprotocol/client zod
-```
-
-### Optional middleware packages
-
-The SDK also publishes optional “middleware” packages that help you **wire MCP into a specific runtime or web framework** (for example Express, Hono, or Node.js `http`).
-
-These packages are intentionally thin adapters and should not introduce additional MCP features or business logic. See [`packages/middleware/README.md`](packages/middleware/README.md) for details.
-
-```bash
-# Node.js HTTP (IncomingMessage/ServerResponse) Streamable HTTP transport:
-npm install @modelcontextprotocol/node
-
-# Express integration:
-npm install @modelcontextprotocol/express express
-
-# Hono integration:
-npm install @modelcontextprotocol/hono hono
-```
-
-## Quick Start (runnable examples)
-
-The runnable examples live under `examples/` and are kept in sync with the docs.
-
-1. **Install dependencies** (from repo root):
+## Quickstart
 
 ```bash
 pnpm install
+export MCP_API_TEST_ALLOWED_HOSTS="127.0.0.1,api.internal.example.com"
+export MCP_API_TEST_BASE_URL="http://127.0.0.1:4001"
+export MCP_API_TEST_DOCS_PATH="/absolute/path/to/api-docs.json"
+pnpm run server
 ```
 
-2. **Run a Streamable HTTP example server**:
+## Environment variables
+
+- `MCP_API_TEST_ALLOWED_HOSTS` (required) – comma-separated hostnames (optionally host:port) allowed for `api.request`.
+- `MCP_API_TEST_BASE_URL` – base URL used for relative request paths.
+- `MCP_API_TEST_TIMEOUT_MS` – request timeout (default 20000).
+- `MCP_API_TEST_MAX_BODY_BYTES` – max response body size (default 1048576).
+- `MCP_API_TEST_ALLOWED_METHODS` – comma-separated methods (default `GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS`).
+- `MCP_API_TEST_DOCS_PATH` – file path for the `api-docs` resource.
+- `MCP_HOST` – bind address for the MCP server (default `127.0.0.1`).
+
+## Tools
+
+- `api.request` – make a single HTTP request.
+- `api.assert` – assert status/headers/body/JSON pointer expectations.
+- `api.collection.run` – execute a list of requests with optional assertions.
+- `api.auth.set` / `api.auth.clear` – manage per-session auth headers.
+
+## E2E tests (optional)
+
+These tests hit a running app at `http://localhost:4001` and are excluded from the default `pnpm test`.
 
 ```bash
-pnpm --filter @modelcontextprotocol/examples-server exec tsx src/simpleStreamableHttp.ts
+pnpm run test:e2e
 ```
 
-Alternatively, from within the example package:
+They exercise:
+
+- `GET /v3/api-docs`
+- `POST /users/signin` with `admin/admin`
+- `POST /users/signup` with a generated user
+
+## Usage patterns
+
+- Store auth headers for a session:
+    - `api.auth.set` → `{ "headers": { "authorization": "Bearer <token>" } }`
+- Make a request:
+    - `api.request` → `{ "method": "POST", "url": "/users/signin", "body": { "username": "admin", "password": "admin" } }`
+- Assert a response:
+    - `api.assert` → `{ "response": <api.request output>, "expectations": { "status": 200, "jsonPath": [{ "path": "/token", "exists": true }] } }`
+- Run a collection:
+    - `api.collection.run` → `{ "steps": [{ "name": "signin", "request": { ... }, "assert": { "status": 200 } }] }`
+
+## Client configuration
+
+All examples point to `http://127.0.0.1:3000/mcp`.
+
+### Cursor
+
+`mcp.json` location:
+
+- Project: `.cursor/mcp.json`
+- Global: `~/.cursor/mcp.json`
+
+```json
+{
+    "mcpServers": {
+        "api-testing": {
+            "url": "http://127.0.0.1:3000/mcp"
+        }
+    }
+}
+```
+
+### Claude Code
 
 ```bash
-cd examples/server
-pnpm tsx src/simpleStreamableHttp.ts
+claude mcp add-json api-testing '{"type":"http","url":"http://127.0.0.1:3000/mcp"}' --scope project
 ```
 
-3. **Run the interactive client in another terminal**:
+### Codex
 
 ```bash
-pnpm --filter @modelcontextprotocol/examples-client exec tsx src/simpleStreamableHttp.ts
+codex mcp add api-testing --url http://127.0.0.1:3000/mcp
 ```
 
-Alternatively, from within the example package:
+Or edit `~/.codex/config.toml`:
 
-```bash
-cd examples/client
-pnpm tsx src/simpleStreamableHttp.ts
+```toml
+[mcp_servers.api-testing]
+url = "http://127.0.0.1:3000/mcp"
 ```
-
-Next steps:
-
-- Server examples index: [`examples/server/README.md`](examples/server/README.md)
-- Client examples index: [`examples/client/README.md`](examples/client/README.md)
-- Guided walkthroughs: [`docs/server.md`](docs/server.md) and [`docs/client.md`](docs/client.md)
-
-## Documentation
-
-- Local SDK docs:
-    - [docs/server.md](docs/server.md) – building MCP servers, transports, tools/resources/prompts, CORS, DNS rebinding, and deployment patterns.
-    - [docs/client.md](docs/client.md) – using the high-level client, transports, backwards compatibility, and OAuth helpers.
-    - [docs/capabilities.md](docs/capabilities.md) – sampling, elicitation (form and URL), and experimental task-based execution.
-    - [docs/faq.md](docs/faq.md) – environment and troubleshooting FAQs (including Node.js Web Crypto support).
-- External references:
-    - [SDK API documentation](https://modelcontextprotocol.github.io/typescript-sdk/)
-    - [Model Context Protocol documentation](https://modelcontextprotocol.io)
-    - [MCP Specification](https://spec.modelcontextprotocol.io)
-    - [Example Servers](https://github.com/modelcontextprotocol/servers)
-
-## v1 (legacy) documentation and fixes
-
-If you are using the **v1** generation of the SDK, the **v1 documentation** (and any v1-specific fixes) live on the long-lived [`v1.x` branch](https://github.com/modelcontextprotocol/typescript-sdk/tree/v1.x). See:
-[`https://github.com/modelcontextprotocol/typescript-sdk/tree/v1.x`](https://github.com/modelcontextprotocol/typescript-sdk/tree/v1.x).
-
-## Contributing
-
-Issues and pull requests are welcome on GitHub at <https://github.com/modelcontextprotocol/typescript-sdk>.
-
-## License
-
-This project is licensed under the Apache License 2.0 for new contributions, with existing code under MIT. See the [LICENSE](LICENSE) file for details.
