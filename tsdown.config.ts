@@ -19,7 +19,6 @@ export default defineConfig({
     // 4. Type Definitions
     //    Bundles d.ts files into a single output
     dts: false,
-    // 5. Vendoring Strategy - Bundle the code for this specific package into the output,
-    //    but treat all other dependencies as external (require/import).
-    noExternal: ['@modelcontextprotocol/examples-shared']
+    // 5. Keep dependencies external.
+    noExternal: []
 });
