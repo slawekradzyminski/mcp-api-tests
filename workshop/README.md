@@ -24,7 +24,7 @@ By the final increment, learners will have a production-ready MCP API testing se
 
 - Start from `increment01-bootstrap` and progress sequentially.
 - Each increment contains its own acceptance criteria and theory.
-- Each increment adds tests (or refines existing ones) and should keep `pnpm test` and `pnpm typecheck:strict` passing for that branch.
+- Each increment adds tests (or refines existing ones) and should keep `npm test` and `npm run typecheck:strict` passing for that branch.
 - Compare each branch to `main` to see the final shape.
 
 See `workshop/increments/increment01.md` to begin.

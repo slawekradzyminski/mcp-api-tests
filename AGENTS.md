@@ -9,6 +9,6 @@
 
 ## Test Commands
 
-- Unit tests: `pnpm test`
-- Build: `pnpm typecheck:strict`
-- E2E (requires app on `http://localhost:4001`): `pnpm test:e2e`
+- Unit tests: `npm test`
+- Build: `npm run typecheck:strict`
+- E2E (requires app on `http://localhost:4001`): `npm run test:e2e`

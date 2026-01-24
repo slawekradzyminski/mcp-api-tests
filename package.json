@@ -6,10 +6,9 @@
   "license": "UNLICENSED",
   "type": "module",
   "engines": {
-    "node": ">=20",
-    "pnpm": ">=10.24.0"
+    "node": ">=20"
   },
-  "packageManager": "pnpm@10.26.1",
+  "packageManager": "npm@11.6.1",
   "keywords": [
     "mcp",
     "testing"
