@@ -4,18 +4,18 @@ Minimal MCP server for agentic API testing with an outbound allowlist.
 
 ## Quick Links
 
-- Start server: `pnpm run server`
-- Unit tests: `pnpm test`
-- E2E tests (requires app): `pnpm test:e2e`
+- Start server: `npm run server`
+- Unit tests: `npm test`
+- E2E tests (requires app): `npm run test:e2e`
 
 ## Quickstart
 
 ```bash
-pnpm install
+npm install
 export MCP_API_TEST_ALLOWED_HOSTS="127.0.0.1,api.internal.example.com"
 export MCP_API_TEST_BASE_URL="http://127.0.0.1:4001"
 export MCP_API_TEST_DOCS_PATH="/absolute/path/to/api-docs.json"
-pnpm run server
+npm run server
 ```
 
 ## Environment Variables
@@ -143,10 +143,10 @@ url = "http://127.0.0.1:3000/mcp"
 
 ## E2E Tests (Optional)
 
-These tests hit a running app at `http://localhost:4001` and are excluded from the default `pnpm test`.
+These tests hit a running app at `http://localhost:4001` and are excluded from the default `npm test`.
 
 ```bash
-pnpm run test:e2e
+npm run test:e2e
 ```
 
 They exercise:
