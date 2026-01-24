@@ -1,6 +1,6 @@
 # Agentic Tips
 
-- Start by reading `examples/server/README.md` for the server contract and environment setup.
+- Start by reading `README.md` for the server contract and environment setup.
 - Always set `MCP_API_TEST_ALLOWED_HOSTS`; `api.request` rejects any URL not in the allowlist.
 - Prefer relative URLs with `MCP_API_TEST_BASE_URL` to keep requests consistent.
 - Use `api.auth.set` once per session and reuse the stored headers for follow‑up calls.
