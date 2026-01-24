@@ -1,40 +1,47 @@
 {
-    "name": "mcp-api-testing-server",
-    "private": true,
-    "version": "1.0.0",
-    "description": "MCP server for agentic API testing",
-    "license": "UNLICENSED",
-    "type": "module",
-    "engines": {
-        "node": ">=20",
-        "pnpm": ">=10.24.0"
-    },
-    "packageManager": "pnpm@10.26.1",
-    "keywords": [
-        "mcp",
-        "testing"
-    ],
-    "scripts": {
-        "typecheck": "tsc -p tsconfig.json --noEmit",
-        "build": "tsdown",
-        "build:watch": "tsdown --watch",
-        "test": "vitest run",
-        "test:e2e": "vitest run --config vitest.e2e.config.js",
-        "check": "npm run typecheck",
-        "start": "npm run server",
-        "server": "tsx src/apiTestingServer.ts"
-    },
-    "dependencies": {
-        "@modelcontextprotocol/sdk": "^1.25.3",
-        "express": "^5.2.1",
-        "zod": "^4.3.5"
-    },
-    "devDependencies": {
-        "@types/express": "^5.0.6",
-        "@types/node": "^24.10.4",
-        "tsdown": "^0.18.4",
-        "tsx": "^4.21.0",
-        "typescript": "^5.9.3",
-        "vitest": "^4.0.16"
-    }
+  "name": "mcp-api-testing-server",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MCP server for agentic API testing",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=10.24.0"
+  },
+  "packageManager": "pnpm@10.26.1",
+  "keywords": [
+    "mcp",
+    "testing"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsdown",
+    "build:watch": "tsdown --watch",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --check .",
+    "format:write": "prettier --write .",
+    "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.js",
+    "check": "npm run typecheck && npm run lint && npm run format",
+    "start": "npm run server",
+    "server": "tsx src/apiTestingServer.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.3",
+    "express": "^5.2.1",
+    "zod": "^4.3.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.10.4",
+    "eslint": "^9.39.2",
+    "prettier": "^3.6.2",
+    "tsdown": "^0.18.4",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.16"
+  }
 }

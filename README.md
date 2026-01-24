@@ -1,6 +1,12 @@
 # MCP API Testing Server
 
-Minimal MCP server for agentic API testing with an outbound allowlist. This package keeps only the files needed for the API testing use case.
+Minimal MCP server for agentic API testing with an outbound allowlist.
+
+## Quick Links
+
+- Start server: `pnpm run server`
+- Unit tests: `pnpm test`
+- E2E tests (requires app): `pnpm test:e2e`
 
 ## Quickstart
 
@@ -12,15 +18,17 @@ export MCP_API_TEST_DOCS_PATH="/absolute/path/to/api-docs.json"
 pnpm run server
 ```
 
-## Environment variables
+## Environment Variables
 
-- `MCP_API_TEST_ALLOWED_HOSTS` (required) – comma-separated hostnames (optionally host:port) allowed for `api.request`.
-- `MCP_API_TEST_BASE_URL` – base URL used for relative request paths.
-- `MCP_API_TEST_TIMEOUT_MS` – request timeout (default 20000).
-- `MCP_API_TEST_MAX_BODY_BYTES` – max response body size (default 1048576).
-- `MCP_API_TEST_ALLOWED_METHODS` – comma-separated methods (default `GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS`).
-- `MCP_API_TEST_DOCS_PATH` – file path for the `api-docs` resource.
-- `MCP_HOST` – bind address for the MCP server (default `127.0.0.1`).
+| Variable                       | Required | Description                                                              | Default                                  |
+| ------------------------------ | -------- | ------------------------------------------------------------------------ | ---------------------------------------- |
+| `MCP_API_TEST_ALLOWED_HOSTS`   | Yes      | Comma-separated hostnames (optionally host:port) for outbound allowlist. | —                                        |
+| `MCP_API_TEST_BASE_URL`        | No       | Base URL for relative paths.                                             | —                                        |
+| `MCP_API_TEST_TIMEOUT_MS`      | No       | Request timeout in ms.                                                   | `20000`                                  |
+| `MCP_API_TEST_MAX_BODY_BYTES`  | No       | Max response size in bytes.                                              | `1048576`                                |
+| `MCP_API_TEST_ALLOWED_METHODS` | No       | Comma-separated methods.                                                 | `GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS` |
+| `MCP_API_TEST_DOCS_PATH`       | No       | File path for `api-docs` resource.                                       | —                                        |
+| `MCP_HOST`                     | No       | Bind address for MCP server.                                             | `127.0.0.1`                              |
 
 ## Tools
 
@@ -29,32 +37,71 @@ pnpm run server
 - `api.collection.run` – execute a list of requests with optional assertions.
 - `api.auth.set` / `api.auth.clear` – manage per-session auth headers.
 
-## E2E tests (optional)
+## Example Usage
 
-These tests hit a running app at `http://localhost:4001` and are excluded from the default `pnpm test`.
+### Sign in
 
-```bash
-pnpm run test:e2e
+```json
+{
+  "tool": "api.request",
+  "arguments": {
+    "method": "POST",
+    "url": "/users/signin",
+    "body": {
+      "username": "admin",
+      "password": "admin"
+    }
+  }
+}
 ```
 
-They exercise:
+### Sign up
 
-- `GET /v3/api-docs`
-- `POST /users/signin` with `admin/admin`
-- `POST /users/signup` with a generated user
+```json
+{
+  "tool": "api.request",
+  "arguments": {
+    "method": "POST",
+    "url": "/users/signup",
+    "body": {
+      "username": "new_user_123",
+      "email": "new_user_123@example.com",
+      "password": "password123",
+      "firstName": "Agentic",
+      "lastName": "Tester",
+      "roles": ["ROLE_CLIENT"]
+    }
+  }
+}
+```
 
-## Usage patterns
+### Assert a response
+
+```json
+{
+  "tool": "api.assert",
+  "arguments": {
+    "response": "<api.request output>",
+    "expectations": {
+      "status": 200,
+      "jsonPath": [{ "path": "/token", "exists": true }]
+    }
+  }
+}
+```
+
+## Usage Patterns
 
 - Store auth headers for a session:
-    - `api.auth.set` → `{ "headers": { "authorization": "Bearer <token>" } }`
+  - `api.auth.set` → `{ "headers": { "authorization": "Bearer <token>" } }`
 - Make a request:
-    - `api.request` → `{ "method": "POST", "url": "/users/signin", "body": { "username": "admin", "password": "admin" } }`
+  - `api.request` → `{ "method": "POST", "url": "/users/signin", "body": { "username": "admin", "password": "admin" } }`
 - Assert a response:
-    - `api.assert` → `{ "response": <api.request output>, "expectations": { "status": 200, "jsonPath": [{ "path": "/token", "exists": true }] } }`
+  - `api.assert` → `{ "response": <api.request output>, "expectations": { "status": 200, "jsonPath": [{ "path": "/token", "exists": true }] } }`
 - Run a collection:
-    - `api.collection.run` → `{ "steps": [{ "name": "signin", "request": { ... }, "assert": { "status": 200 } }] }`
+  - `api.collection.run` → `{ "steps": [{ "name": "signin", "request": { ... }, "assert": { "status": 200 } }] }`
 
-## Client configuration
+## Client Configuration
 
 All examples point to `http://127.0.0.1:3000/mcp`.
 
@@ -67,11 +114,11 @@ All examples point to `http://127.0.0.1:3000/mcp`.
 
 ```json
 {
-    "mcpServers": {
-        "api-testing": {
-            "url": "http://127.0.0.1:3000/mcp"
-        }
+  "mcpServers": {
+    "api-testing": {
+      "url": "http://127.0.0.1:3000/mcp"
     }
+  }
 }
 ```
 
@@ -93,3 +140,31 @@ Or edit `~/.codex/config.toml`:
 [mcp_servers.api-testing]
 url = "http://127.0.0.1:3000/mcp"
 ```
+
+## E2E Tests (Optional)
+
+These tests hit a running app at `http://localhost:4001` and are excluded from the default `pnpm test`.
+
+```bash
+pnpm run test:e2e
+```
+
+They exercise:
+
+- `GET /v3/api-docs`
+- `POST /users/signin` with `admin/admin`
+- `POST /users/signup` with a generated user
+
+## FAQ
+
+### Why is `api.request` rejecting my URL?
+
+`MCP_API_TEST_ALLOWED_HOSTS` must include the host (and port if non-default). Example: `localhost:4001`.
+
+### How do I keep auth between calls?
+
+Use `api.auth.set` once per session; headers are stored and reused automatically.
+
+### Can I disable the allowlist?
+
+No. If the allowlist is empty, `api.request` rejects all URLs by design.
