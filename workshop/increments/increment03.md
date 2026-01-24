@@ -35,3 +35,12 @@ Introduce `api.request` with allowlisted outbound HTTP and base URL support.
 ## Suggested verification
 - Unit tests for URL building and allowlist behavior.
 - Manual call through MCP client to `api.request`.
+
+## Reference alignment checklist
+- Input supports: `method`, `url`, optional `headers`, optional `query`, optional `body`,
+  optional per-request `timeoutMs`, and `followRedirects`.
+- Relative URLs require `MCP_API_TEST_BASE_URL`; absolute URLs must be http/https.
+- Allowlist must accept either `host:port` or bare `hostname`.
+- Response summary includes: `status`, `ok`, `headers`, `bodyText`, `bodyJson` (when JSON),
+  `timingMs`, `url`, `method`, and `bodyBytes`.
+- Enforce max body bytes and request timeout from config defaults.

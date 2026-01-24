@@ -30,3 +30,8 @@ Create a minimal MCP server process that starts and listens on HTTP, with config
 
 ## Suggested verification
 - `npm run server` with and without `MCP_API_TEST_ALLOWED_HOSTS`.
+
+## Reference alignment checklist
+- Match the reference defaults for host/port and env parsing.
+- Log a warning when `MCP_API_TEST_ALLOWED_HOSTS` is missing or empty (exact phrasing can differ).
+- Keep config parsing isolated in `src/config.ts`, and keep server bootstrap minimal.
