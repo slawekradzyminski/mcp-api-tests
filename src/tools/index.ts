@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ServerConfig } from '../../types/config.js';
 import type { ApiRequestInput } from '../../types/api.js';
 import { executeApiRequest, ApiRequestError } from './apiRequest.js';
+import { assertResponse } from './apiAssert.js';
 
 const methodSchema = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 
@@ -82,6 +83,88 @@ export function registerTools(server: McpServer, config: ServerConfig): void {
         }
         throw error;
       }
+    }
+  );
+
+  const JsonPathExpectationSchema = z.object({
+    pointer: z.string().describe('JSON pointer (RFC 6901), e.g. /data/items/0/name'),
+    exists: z.boolean().optional().describe('Assert that the path exists (or does not exist)'),
+    equals: z.unknown().optional().describe('Assert deep equality with this value'),
+    contains: z.string().optional().describe('Assert string value contains this substring'),
+  });
+
+  const AssertionExpectationsSchema = {
+    status: z
+      .union([z.number(), z.array(z.number())])
+      .optional()
+      .describe('Expected status code(s)'),
+    headerContains: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe('Headers that should contain the specified substrings'),
+    bodyContains: z
+      .union([z.string(), z.array(z.string())])
+      .optional()
+      .describe('Substrings that should be present in the body'),
+    jsonPath: z
+      .array(JsonPathExpectationSchema)
+      .optional()
+      .describe('JSON pointer expectations'),
+  };
+
+  const ApiAssertInputSchema = {
+    response: z
+      .object({
+        status: z.number().describe('HTTP status code'),
+        headers: z.record(z.string(), z.string()).describe('Response headers'),
+        bodyText: z.string().describe('Response body as text'),
+        bodyJson: z.unknown().optional().describe('Parsed JSON body (if available)'),
+      })
+      .describe('Response from api.request'),
+    expectations: z.object(AssertionExpectationsSchema).describe('Assertion expectations'),
+  };
+
+  server.registerTool(
+    'api.assert',
+    {
+      title: 'API Assert',
+      description:
+        'Assert expectations on an API response. ' +
+        'Supports status codes, header/body contains, and JSON pointer checks.',
+      inputSchema: ApiAssertInputSchema,
+    },
+    async (input) => {
+      const result = assertResponse(
+        {
+          status: input.response.status,
+          headers: input.response.headers,
+          bodyText: input.response.bodyText,
+          bodyJson: input.response.bodyJson,
+        },
+        {
+          status: input.expectations.status,
+          headerContains: input.expectations.headerContains,
+          bodyContains: input.expectations.bodyContains,
+          jsonPath: input.expectations.jsonPath,
+        }
+      );
+
+      const structuredContent: Record<string, unknown> = {
+        pass: result.pass,
+        failures: result.failures,
+      };
+
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: result.pass
+              ? 'All assertions passed.'
+              : `Assertions failed:\n${result.failures.map((f) => `  - ${f}`).join('\n')}`,
+          },
+        ],
+        structuredContent,
+      };
     }
   );
 }

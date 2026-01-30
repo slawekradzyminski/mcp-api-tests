@@ -4,7 +4,7 @@ import express from 'express';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createMcpTestClient, type McpTestClient } from '../helpers/mcpTestClient.js';
 
-describe('api.request Tool Integration', () => {
+describe('API Tools Integration', () => {
   let client: McpTestClient;
   let mockServer: Server;
   let mockServerUrl: string;
@@ -191,6 +191,77 @@ describe('api.request Tool Integration', () => {
       } finally {
         await fastTimeoutClient.cleanup();
       }
+    });
+  });
+
+  describe('api.assert', () => {
+    it('passes when all assertions match', async () => {
+      const sessionId = await client.initializeSession();
+
+      const requestResult = await client.callTool(sessionId, 'api.request', {
+        method: 'GET',
+        url: `${mockServerUrl}/api/test`,
+      });
+
+      const response = requestResult.structuredContent as {
+        status: number;
+        headers: Record<string, string>;
+        bodyText: string;
+        bodyJson: unknown;
+      };
+
+      const assertResult = await client.callTool(sessionId, 'api.assert', {
+        response: {
+          status: response.status,
+          headers: response.headers,
+          bodyText: response.bodyText,
+          bodyJson: response.bodyJson,
+        },
+        expectations: {
+          status: 200,
+          headerContains: { 'content-type': 'json' },
+          jsonPath: [{ pointer: '/message', equals: 'Hello from mock API' }],
+        },
+      });
+
+      expect(assertResult.isError).toBeFalsy();
+      const content = assertResult.structuredContent as { pass: boolean; failures: string[] };
+      expect(content.pass).toBe(true);
+      expect(content.failures).toHaveLength(0);
+    });
+
+    it('fails when assertions do not match', async () => {
+      const sessionId = await client.initializeSession();
+
+      const requestResult = await client.callTool(sessionId, 'api.request', {
+        method: 'GET',
+        url: `${mockServerUrl}/api/test`,
+      });
+
+      const response = requestResult.structuredContent as {
+        status: number;
+        headers: Record<string, string>;
+        bodyText: string;
+        bodyJson: unknown;
+      };
+
+      const assertResult = await client.callTool(sessionId, 'api.assert', {
+        response: {
+          status: response.status,
+          headers: response.headers,
+          bodyText: response.bodyText,
+          bodyJson: response.bodyJson,
+        },
+        expectations: {
+          status: 404,
+          jsonPath: [{ pointer: '/missing', exists: true }],
+        },
+      });
+
+      expect(assertResult.isError).toBeFalsy();
+      const content = assertResult.structuredContent as { pass: boolean; failures: string[] };
+      expect(content.pass).toBe(false);
+      expect(content.failures.length).toBeGreaterThan(0);
     });
   });
 });
