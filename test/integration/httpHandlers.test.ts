@@ -1,94 +1,35 @@
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createApp, type AppContext } from '../../src/app.js';
-
-interface JsonRpcError {
-  jsonrpc: string;
-  error: {
-    code: number;
-    message: string;
-  };
-  id: number | null;
-}
+import {
+  createInitializeRequest,
+  createJsonRpcRequest,
+  createMcpTestClient,
+  expectJsonRpcError,
+  type McpTestClient,
+} from '../helpers/mcpTestClient.js';
 
 describe('HTTP Handlers Integration', () => {
-  let context: AppContext;
-  let server: Server;
-  let baseUrl: string;
+  let client: McpTestClient;
 
-  beforeAll(async () => {
-    context = createApp();
-    server = context.app.listen(0);
-    const address = server.address() as AddressInfo;
-    baseUrl = `http://127.0.0.1:${address.port}`;
+  beforeAll(() => {
+    client = createMcpTestClient();
   });
 
-  afterAll(async () => {
-    for (const [, transport] of context.transports.entries()) {
-      await transport.close();
-    }
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  });
-
-  afterEach(async () => {
-    for (const [, transport] of context.transports.entries()) {
-      await transport.close();
-    }
-    context.transports.clear();
-  });
-
-  function createInitializeRequest() {
-    return {
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'initialize',
-      params: {
-        protocolVersion: '2025-03-26',
-        capabilities: {},
-        clientInfo: { name: 'test-client', version: '1.0.0' },
-      },
-    };
-  }
-
-  async function initializeSession(): Promise<string> {
-    const response = await fetch(`${baseUrl}/mcp`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json, text/event-stream',
-      },
-      body: JSON.stringify(createInitializeRequest()),
-    });
-    const sessionId = response.headers.get('mcp-session-id');
-    if (!sessionId) throw new Error('No session ID in response');
-    return sessionId;
-  }
+  afterAll(() => client.cleanup());
+  afterEach(() => client.cleanupTransports());
 
   describe('POST /mcp', () => {
     it('returns 406 when Accept header is missing required types', async () => {
-      const response = await fetch(`${baseUrl}/mcp`, {
+      const response = await fetch(`${client.baseUrl}/mcp`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(createInitializeRequest()),
       });
 
-      expect(response.status).toBe(406);
-      const body = (await response.json()) as JsonRpcError;
-      expect(body.error.message).toContain('Not Acceptable');
+      await expectJsonRpcError(response, 406, 'Not Acceptable');
     });
 
     it('creates a new session on initialize request', async () => {
-      const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-        },
-        body: JSON.stringify(createInitializeRequest()),
-      });
+      const response = await client.post(createInitializeRequest());
 
       expect(response.status).toBe(200);
       expect(response.headers.get('mcp-session-id')).toBeTruthy();
@@ -100,105 +41,42 @@ describe('HTTP Handlers Integration', () => {
     });
 
     it('returns 400 when no session ID and not an initialize request', async () => {
-      const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'tools/list',
-          params: {},
-        }),
-      });
-
-      expect(response.status).toBe(400);
-      const body = (await response.json()) as JsonRpcError;
-      expect(body.error.message).toContain('No valid session ID');
+      const response = await client.post(createJsonRpcRequest('tools/list'));
+      await expectJsonRpcError(response, 400, 'No valid session ID');
     });
 
     it('reuses existing transport for subsequent requests with session ID', async () => {
-      const sessionId = await initializeSession();
-
-      const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-          'mcp-session-id': sessionId,
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 2,
-          method: 'tools/list',
-          params: {},
-        }),
-      });
-
+      const sessionId = await client.initializeSession();
+      const response = await client.post(createJsonRpcRequest('tools/list', {}, 2), sessionId);
       expect(response.status).toBe(200);
     });
 
     it('returns 400 for invalid session ID', async () => {
-      const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-          'mcp-session-id': 'invalid-session-id',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'tools/list',
-          params: {},
-        }),
-      });
-
-      expect(response.status).toBe(400);
-      const body = (await response.json()) as JsonRpcError;
-      expect(body.error.message).toContain('No valid session ID');
+      const response = await client.post(createJsonRpcRequest('tools/list'), 'invalid-session-id');
+      await expectJsonRpcError(response, 400, 'No valid session ID');
     });
   });
 
   describe('GET /mcp', () => {
     it('returns 400 when session ID is missing', async () => {
-      const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'GET',
-      });
-
-      expect(response.status).toBe(400);
-      const body = (await response.json()) as JsonRpcError;
-      expect(body.error.message).toContain('Invalid or missing session ID');
+      const response = await client.get();
+      await expectJsonRpcError(response, 400, 'Invalid or missing session ID');
     });
 
     it('returns 400 for invalid session ID', async () => {
-      const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'GET',
-        headers: {
-          'mcp-session-id': 'invalid-session-id',
-        },
-      });
-
-      expect(response.status).toBe(400);
-      const body = (await response.json()) as JsonRpcError;
-      expect(body.error.message).toContain('Invalid or missing session ID');
+      const response = await client.get('invalid-session-id');
+      await expectJsonRpcError(response, 400, 'Invalid or missing session ID');
     });
 
     it('accepts valid session ID', async () => {
-      const sessionId = await initializeSession();
-
+      const sessionId = await client.initializeSession();
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 100);
 
       try {
-        await fetch(`${baseUrl}/mcp`, {
+        await fetch(`${client.baseUrl}/mcp`, {
           method: 'GET',
-          headers: {
-            'mcp-session-id': sessionId,
-            Accept: 'text/event-stream',
-          },
+          headers: { 'mcp-session-id': sessionId, Accept: 'text/event-stream' },
           signal: controller.signal,
         });
       } catch (error) {
@@ -211,113 +89,62 @@ describe('HTTP Handlers Integration', () => {
 
   describe('DELETE /mcp', () => {
     it('returns 400 when session ID is missing', async () => {
-      const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'DELETE',
-      });
-
-      expect(response.status).toBe(400);
-      const body = (await response.json()) as JsonRpcError;
-      expect(body.error.message).toContain('Invalid or missing session ID');
+      const response = await client.delete();
+      await expectJsonRpcError(response, 400, 'Invalid or missing session ID');
     });
 
     it('returns 400 for invalid session ID', async () => {
-      const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'DELETE',
-        headers: {
-          'mcp-session-id': 'invalid-session-id',
-        },
-      });
-
-      expect(response.status).toBe(400);
-      const body = (await response.json()) as JsonRpcError;
-      expect(body.error.message).toContain('Invalid or missing session ID');
+      const response = await client.delete('invalid-session-id');
+      await expectJsonRpcError(response, 400, 'Invalid or missing session ID');
     });
 
     it('terminates session successfully', async () => {
-      const sessionId = await initializeSession();
-
-      const deleteResponse = await fetch(`${baseUrl}/mcp`, {
-        method: 'DELETE',
-        headers: {
-          'mcp-session-id': sessionId,
-        },
-      });
-
-      expect(deleteResponse.status).toBe(200);
+      const sessionId = await client.initializeSession();
+      const response = await client.delete(sessionId);
+      expect(response.status).toBe(200);
     });
 
     it('session is no longer usable after deletion', async () => {
-      const sessionId = await initializeSession();
+      const sessionId = await client.initializeSession();
+      await client.delete(sessionId);
 
-      await fetch(`${baseUrl}/mcp`, {
-        method: 'DELETE',
-        headers: {
-          'mcp-session-id': sessionId,
-        },
-      });
-
-      const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-          'mcp-session-id': sessionId,
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'tools/list',
-          params: {},
-        }),
-      });
-
+      const response = await client.post(createJsonRpcRequest('tools/list'), sessionId);
       expect(response.status).toBe(400);
     });
   });
 
   describe('Session lifecycle', () => {
     it('creates session state when transport initializes', async () => {
-      const sessionId = await initializeSession();
+      const sessionId = await client.initializeSession();
+      const session = client.context.sessionStore.get(sessionId);
 
-      const session = context.sessionStore.get(sessionId);
       expect(session).toBeDefined();
       expect(session?.authHeaders).toEqual({});
     });
 
     it('removes session state when transport closes', async () => {
-      const sessionId = await initializeSession();
+      const sessionId = await client.initializeSession();
+      expect(client.context.sessionStore.get(sessionId)).toBeDefined();
 
-      expect(context.sessionStore.get(sessionId)).toBeDefined();
-
-      await fetch(`${baseUrl}/mcp`, {
-        method: 'DELETE',
-        headers: {
-          'mcp-session-id': sessionId,
-        },
-      });
-
+      await client.delete(sessionId);
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      expect(context.sessionStore.get(sessionId)).toBeUndefined();
+      expect(client.context.sessionStore.get(sessionId)).toBeUndefined();
     });
 
     it('supports multiple concurrent sessions', async () => {
-      const sessionId1 = await initializeSession();
-      const sessionId2 = await initializeSession();
+      const sessionId1 = await client.initializeSession();
+      const sessionId2 = await client.initializeSession();
 
       expect(sessionId1).not.toBe(sessionId2);
-      expect(context.sessionStore.get(sessionId1)).toBeDefined();
-      expect(context.sessionStore.get(sessionId2)).toBeDefined();
+      expect(client.context.sessionStore.get(sessionId1)).toBeDefined();
+      expect(client.context.sessionStore.get(sessionId2)).toBeDefined();
 
-      await fetch(`${baseUrl}/mcp`, {
-        method: 'DELETE',
-        headers: { 'mcp-session-id': sessionId1 },
-      });
-
+      await client.delete(sessionId1);
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      expect(context.sessionStore.get(sessionId1)).toBeUndefined();
-      expect(context.sessionStore.get(sessionId2)).toBeDefined();
+      expect(client.context.sessionStore.get(sessionId1)).toBeUndefined();
+      expect(client.context.sessionStore.get(sessionId2)).toBeDefined();
     });
   });
 });
