@@ -3,7 +3,9 @@ import type { Request, Response } from 'express';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
+import type { ServerConfig } from '../types/config.js';
 import type { SessionStore } from '../types/session.js';
+import { registerTools } from './tools/index.js';
 
 export interface TransportRegistry {
   get(sessionId: string): StreamableHTTPServerTransport | undefined;
@@ -30,15 +32,18 @@ function createTransportRegistry(): TransportRegistry {
 
 const globalTransports = createTransportRegistry();
 
-function createMcpServer(): McpServer {
-  return new McpServer({
+function createMcpServer(config: ServerConfig): McpServer {
+  const server = new McpServer({
     name: 'mcp-api-testing-server',
     version: '1.0.0',
   });
+  registerTools(server, config);
+  return server;
 }
 
 export function createHttpHandlers(
   sessionStore: SessionStore,
+  config: ServerConfig,
   transports: TransportRegistry = globalTransports
 ) {
   async function handlePost(req: Request, res: Response): Promise<void> {
@@ -68,7 +73,7 @@ export function createHttpHandlers(
           }
         };
 
-        const server = createMcpServer();
+        const server = createMcpServer(config);
         await server.connect(transport);
       } else {
         res.status(400).json({

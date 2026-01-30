@@ -1,9 +1,6 @@
 import { createApp } from './app.js';
-import { loadConfig } from './config.js';
-import { getTransports } from './httpHandlers.js';
 
-const config = loadConfig();
-const { app } = createApp();
+const { app, config, transports } = createApp();
 
 const server = app.listen(config.port, config.host, (error) => {
   if (error) {
@@ -16,7 +13,6 @@ const server = app.listen(config.port, config.host, (error) => {
 
 process.on('SIGINT', async () => {
   console.log('Shutting down server...');
-  const transports = getTransports();
   for (const [sessionId, transport] of transports) {
     try {
       console.log(`Closing transport for session ${sessionId}`);

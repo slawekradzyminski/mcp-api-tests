@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createApp, type AppContext } from '../../src/app.js';
+import type { ServerConfig } from '../../types/config.js';
 
 export interface JsonRpcError {
   jsonrpc: string;
@@ -16,12 +17,19 @@ export interface McpTestClient {
   post(body: object, sessionId?: string, headers?: Record<string, string>): Promise<Response>;
   get(sessionId?: string): Promise<Response>;
   delete(sessionId?: string): Promise<Response>;
+  callTool(sessionId: string, toolName: string, args: object): Promise<ToolCallResult>;
   cleanup(): Promise<void>;
   cleanupTransports(): Promise<void>;
 }
 
-export function createMcpTestClient(): McpTestClient {
-  const context = createApp();
+export interface ToolCallResult {
+  content: Array<{ type: string; text?: string }>;
+  isError?: boolean;
+  structuredContent?: unknown;
+}
+
+export function createMcpTestClient(configOverrides?: Partial<ServerConfig>): McpTestClient {
+  const context = createApp(configOverrides);
   const server = context.app.listen(0);
   const address = server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -67,6 +75,20 @@ export function createMcpTestClient(): McpTestClient {
         method: 'DELETE',
         headers: sessionId ? { 'mcp-session-id': sessionId } : {},
       });
+    },
+
+    async callTool(sessionId: string, toolName: string, args: object): Promise<ToolCallResult> {
+      const response = await client.post(
+        createJsonRpcRequest('tools/call', { name: toolName, arguments: args }, 2),
+        sessionId
+      );
+      const text = await response.text();
+      const match = text.match(/^data: (.+)$/m);
+      if (!match) throw new Error(`No data in response: ${text}`);
+      const parsed = JSON.parse(match[1]) as { result?: ToolCallResult; error?: unknown };
+      if (parsed.error) throw new Error(`Tool call error: ${JSON.stringify(parsed.error)}`);
+      if (!parsed.result) throw new Error(`No result in response: ${text}`);
+      return parsed.result;
     },
 
     async cleanupTransports(): Promise<void> {
