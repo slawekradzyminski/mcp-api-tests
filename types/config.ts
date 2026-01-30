@@ -5,4 +5,5 @@ export interface ServerConfig {
   baseUrl: string | undefined;
   timeoutMs: number;
   maxBodyBytes: number;
+  docsPath: string | undefined;
 }

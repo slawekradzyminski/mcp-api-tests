@@ -6,6 +6,8 @@ import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { ServerConfig } from '../types/config.js';
 import type { SessionStore } from '../types/session.js';
 import { registerTools } from './tools/index.js';
+import { registerResources } from './resources/index.js';
+import { registerPrompts } from './prompts/index.js';
 
 export interface TransportRegistry {
   get(sessionId: string): StreamableHTTPServerTransport | undefined;
@@ -38,6 +40,8 @@ function createMcpServer(config: ServerConfig, sessionStore: SessionStore): McpS
     version: '1.0.0',
   });
   registerTools(server, config, sessionStore);
+  registerResources(server, config);
+  registerPrompts(server, config);
   return server;
 }
 

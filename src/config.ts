@@ -28,6 +28,7 @@ export function loadConfig(): ServerConfig {
   const baseUrl = process.env.MCP_API_TEST_BASE_URL || undefined;
   const timeoutMs = parsePositiveInt(process.env.MCP_API_TEST_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
   const maxBodyBytes = parsePositiveInt(process.env.MCP_API_TEST_MAX_BODY_BYTES, DEFAULT_MAX_BODY_BYTES);
+  const docsPath = process.env.MCP_API_TEST_DOCS_PATH || undefined;
 
   if (allowedHosts.length === 0) {
     console.warn(
@@ -43,5 +44,6 @@ export function loadConfig(): ServerConfig {
     baseUrl,
     timeoutMs,
     maxBodyBytes,
+    docsPath,
   };
 }

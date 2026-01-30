@@ -43,6 +43,7 @@ describe('apiCollection', () => {
       baseUrl: mockServerUrl,
       timeoutMs: 5000,
       maxBodyBytes: 1024 * 1024,
+      docsPath: undefined,
     };
   });
 

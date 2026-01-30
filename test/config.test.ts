@@ -85,5 +85,23 @@ describe('config', () => {
 
       expect(config.allowedHosts).toEqual(['api.example.com', 'localhost']);
     });
+
+    it('parses docsPath from MCP_API_TEST_DOCS_PATH', () => {
+      process.env.MCP_API_TEST_ALLOWED_HOSTS = 'example.com';
+      process.env.MCP_API_TEST_DOCS_PATH = '/path/to/api-docs.md';
+
+      const config = loadConfig();
+
+      expect(config.docsPath).toBe('/path/to/api-docs.md');
+    });
+
+    it('returns undefined docsPath when MCP_API_TEST_DOCS_PATH is not set', () => {
+      process.env.MCP_API_TEST_ALLOWED_HOSTS = 'example.com';
+      delete process.env.MCP_API_TEST_DOCS_PATH;
+
+      const config = loadConfig();
+
+      expect(config.docsPath).toBeUndefined();
+    });
   });
 });
