@@ -1,7 +1,5 @@
 # Increment 04: Assertions for API Responses
 
-Branch: `increment04-assertions`
-
 ## Goal
 Add `api.assert` for validating status, headers, body substrings, and JSON pointers.
 

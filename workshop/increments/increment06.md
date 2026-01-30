@@ -1,7 +1,5 @@
 # Increment 06: Resources, Prompts, and Tests
 
-Branch: `increment06-resources-prompts-tests`
-
 ## Goal
 Add `api-docs` resource, an exploratory prompt, and test coverage including optional E2E.
 

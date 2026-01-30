@@ -1,7 +1,5 @@
 # Increment 03: API Request Tool + Allowlist
 
-Branch: `increment03-api-request`
-
 ## Goal
 Introduce `api.request` with allowlisted outbound HTTP and base URL support.
 

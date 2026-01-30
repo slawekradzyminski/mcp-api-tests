@@ -1,7 +1,5 @@
 # Increment 05: Collections and Session Auth
 
-Branch: `increment05-collections-auth`
-
 ## Goal
 Enable multi-step collections and persistent auth headers per MCP session.
 

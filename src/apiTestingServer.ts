@@ -1,20 +1,20 @@
 import express from 'express';
+import { loadConfig } from './config.js';
+
+const config = loadConfig();
 
 const app = express();
 app.use(express.json());
 
 app.all('/mcp', (_req, res) => {
-  res.status(501).json({ error: 'Starter: implement increment01.' });
+  res.status(501).json({ error: 'MCP transport not yet implemented.' });
 });
 
-const host = '127.0.0.1';
-const port = 3000;
-
-app.listen(port, host, (error) => {
+app.listen(config.port, config.host, (error) => {
   if (error) {
     console.error('Failed to start server:', error);
     // eslint-disable-next-line unicorn/no-process-exit
     process.exit(1);
   }
-  console.log(`MCP API Testing Server starter listening on http://${host}:${port}/mcp`);
+  console.log(`MCP API Testing Server listening on http://${config.host}:${config.port}/mcp`);
 });

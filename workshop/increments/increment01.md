@@ -1,7 +1,5 @@
 # Increment 01: Bootstrap the MCP Server
 
-Branch: `increment01-bootstrap`
-
 ## Goal
 Create a minimal MCP server process that starts and listens on HTTP, with configuration wired from environment variables.
 

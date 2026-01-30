@@ -1,7 +1,5 @@
 # Increment 02: HTTP Transport and Session Management
 
-Branch: `increment02-http-transport`
-
 ## Goal
 Add MCP HTTP transport handlers and create per-session state.
 
