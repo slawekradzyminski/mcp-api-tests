@@ -264,4 +264,157 @@ describe('API Tools Integration', () => {
       expect(content.failures.length).toBeGreaterThan(0);
     });
   });
+
+  describe('api.auth', () => {
+    it('sets auth headers that persist across requests', async () => {
+      const sessionId = await client.initializeSession();
+
+      await client.callTool(sessionId, 'api.auth.set', {
+        headers: { 'X-Custom-Auth': 'secret-token' },
+      });
+
+      const result = await client.callTool(sessionId, 'api.request', {
+        method: 'GET',
+        url: `${mockServerUrl}/api/headers`,
+      });
+
+      const response = result.structuredContent as { bodyJson: { headers: Record<string, string> } };
+      expect(response.bodyJson.headers['x-custom-auth']).toBe('secret-token');
+    });
+
+    it('clears specific auth headers', async () => {
+      const sessionId = await client.initializeSession();
+
+      await client.callTool(sessionId, 'api.auth.set', {
+        headers: { 'X-Auth-1': 'value1', 'X-Auth-2': 'value2' },
+      });
+
+      await client.callTool(sessionId, 'api.auth.clear', {
+        headers: ['X-Auth-1'],
+      });
+
+      const result = await client.callTool(sessionId, 'api.request', {
+        method: 'GET',
+        url: `${mockServerUrl}/api/headers`,
+      });
+
+      const response = result.structuredContent as { bodyJson: { headers: Record<string, string> } };
+      expect(response.bodyJson.headers['x-auth-1']).toBeUndefined();
+      expect(response.bodyJson.headers['x-auth-2']).toBe('value2');
+    });
+
+    it('clears all auth headers when no names specified', async () => {
+      const sessionId = await client.initializeSession();
+
+      await client.callTool(sessionId, 'api.auth.set', {
+        headers: { 'X-Auth-1': 'value1', 'X-Auth-2': 'value2' },
+      });
+
+      await client.callTool(sessionId, 'api.auth.clear', {});
+
+      const result = await client.callTool(sessionId, 'api.request', {
+        method: 'GET',
+        url: `${mockServerUrl}/api/headers`,
+      });
+
+      const response = result.structuredContent as { bodyJson: { headers: Record<string, string> } };
+      expect(response.bodyJson.headers['x-auth-1']).toBeUndefined();
+      expect(response.bodyJson.headers['x-auth-2']).toBeUndefined();
+    });
+  });
+
+  describe('api.collection.run', () => {
+    it('executes multiple steps in sequence', async () => {
+      const sessionId = await client.initializeSession();
+
+      const result = await client.callTool(sessionId, 'api.collection.run', {
+        steps: [
+          { name: 'Step 1', request: { method: 'GET', url: `${mockServerUrl}/api/test` } },
+          {
+            name: 'Step 2',
+            request: { method: 'GET', url: `${mockServerUrl}/api/test` },
+            assert: { status: 200 },
+          },
+        ],
+      });
+
+      const content = result.structuredContent as {
+        pass: boolean;
+        stepsExecuted: number;
+        stepsPassed: number;
+      };
+      expect(content.pass).toBe(true);
+      expect(content.stepsExecuted).toBe(2);
+      expect(content.stepsPassed).toBe(2);
+    });
+
+    it('stops on first failure when continueOnError is false', async () => {
+      const sessionId = await client.initializeSession();
+
+      const result = await client.callTool(sessionId, 'api.collection.run', {
+        steps: [
+          {
+            name: 'Fail',
+            request: { method: 'GET', url: `${mockServerUrl}/api/test` },
+            assert: { status: 404 },
+          },
+          { name: 'Never runs', request: { method: 'GET', url: `${mockServerUrl}/api/test` } },
+        ],
+        continueOnError: false,
+      });
+
+      const content = result.structuredContent as {
+        pass: boolean;
+        stepsExecuted: number;
+        stepsFailed: number;
+      };
+      expect(content.pass).toBe(false);
+      expect(content.stepsExecuted).toBe(1);
+      expect(content.stepsFailed).toBe(1);
+    });
+
+    it('continues on failure when continueOnError is true', async () => {
+      const sessionId = await client.initializeSession();
+
+      const result = await client.callTool(sessionId, 'api.collection.run', {
+        steps: [
+          {
+            name: 'Fail',
+            request: { method: 'GET', url: `${mockServerUrl}/api/test` },
+            assert: { status: 404 },
+          },
+          { name: 'Pass', request: { method: 'GET', url: `${mockServerUrl}/api/test` } },
+        ],
+        continueOnError: true,
+      });
+
+      const content = result.structuredContent as {
+        pass: boolean;
+        stepsExecuted: number;
+        stepsPassed: number;
+        stepsFailed: number;
+      };
+      expect(content.pass).toBe(false);
+      expect(content.stepsExecuted).toBe(2);
+      expect(content.stepsPassed).toBe(1);
+      expect(content.stepsFailed).toBe(1);
+    });
+
+    it('includes session auth headers in collection requests', async () => {
+      const sessionId = await client.initializeSession();
+
+      await client.callTool(sessionId, 'api.auth.set', {
+        headers: { 'X-Collection-Auth': 'collection-token' },
+      });
+
+      const result = await client.callTool(sessionId, 'api.collection.run', {
+        steps: [
+          { name: 'Check auth', request: { method: 'GET', url: `${mockServerUrl}/api/headers` } },
+        ],
+      });
+
+      const content = result.structuredContent as { steps: Array<{ response: { bodyJson: { headers: Record<string, string> } } }> };
+      expect(content.steps[0].response.bodyJson.headers['x-collection-auth']).toBe('collection-token');
+    });
+  });
 });

@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ServerConfig } from '../../types/config.js';
+import type { SessionStore } from '../../types/session.js';
 import type { ApiRequestInput } from '../../types/api.js';
 import { executeApiRequest, ApiRequestError } from './apiRequest.js';
 import { assertResponse } from './apiAssert.js';
+import { runCollection } from './apiCollection.js';
+import { setAuthHeaders, clearAuthHeaders } from './apiAuth.js';
 
 const methodSchema = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 
@@ -23,7 +26,22 @@ const ApiRequestInputSchema = {
   followRedirects: z.boolean().optional().describe('Whether to follow redirects (default: true)'),
 };
 
-export function registerTools(server: McpServer, config: ServerConfig): void {
+function getSessionState(sessionStore: SessionStore, sessionId: string | undefined) {
+  if (!sessionId) {
+    throw new Error('Session ID is required');
+  }
+  const state = sessionStore.get(sessionId);
+  if (!state) {
+    throw new Error(`Session not found: ${sessionId}`);
+  }
+  return state;
+}
+
+export function registerTools(
+  server: McpServer,
+  config: ServerConfig,
+  sessionStore: SessionStore
+): void {
   server.registerTool(
     'api.request',
     {
@@ -31,15 +49,28 @@ export function registerTools(server: McpServer, config: ServerConfig): void {
       description:
         'Make an HTTP request to an API endpoint. ' +
         'Only hosts in the allowlist can be called. ' +
-        'Use relative URLs with MCP_API_TEST_BASE_URL for environment-agnostic tests.',
+        'Use relative URLs with MCP_API_TEST_BASE_URL for environment-agnostic tests. ' +
+        'Session auth headers are automatically included.',
       inputSchema: ApiRequestInputSchema,
     },
-    async (input) => {
+    async (input, extra) => {
       try {
+        const sessionState = getSessionState(sessionStore, extra.sessionId);
+
+        const mergedHeaders: Record<string, string> = {};
+        for (const [key, value] of Object.entries(sessionState.authHeaders)) {
+          mergedHeaders[key.toLowerCase()] = value;
+        }
+        if (input.headers) {
+          for (const [key, value] of Object.entries(input.headers)) {
+            mergedHeaders[key.toLowerCase()] = value;
+          }
+        }
+
         const requestInput: ApiRequestInput = {
           method: input.method,
           url: input.url,
-          headers: input.headers,
+          headers: mergedHeaders,
           query: input.query,
           body: input.body,
           timeoutMs: input.timeoutMs,
@@ -161,6 +192,160 @@ export function registerTools(server: McpServer, config: ServerConfig): void {
             text: result.pass
               ? 'All assertions passed.'
               : `Assertions failed:\n${result.failures.map((f) => `  - ${f}`).join('\n')}`,
+          },
+        ],
+        structuredContent,
+      };
+    }
+  );
+
+  const CollectionStepSchema = z.object({
+    name: z.string().optional().describe('Optional name for this step'),
+    request: z.object(ApiRequestInputSchema).describe('Request to make'),
+    assert: z.object(AssertionExpectationsSchema).optional().describe('Optional assertions'),
+  });
+
+  const CollectionInputSchema = {
+    steps: z.array(CollectionStepSchema).min(1).describe('Steps to execute in order'),
+    continueOnError: z
+      .boolean()
+      .optional()
+      .describe('If true, continue executing steps after a failure (default: false)'),
+  };
+
+  server.registerTool(
+    'api.collection.run',
+    {
+      title: 'Run API Collection',
+      description:
+        'Execute a sequence of API requests with optional assertions. ' +
+        'Session auth headers are automatically included in each request.',
+      inputSchema: CollectionInputSchema,
+    },
+    async (input, extra) => {
+      const sessionState = getSessionState(sessionStore, extra.sessionId);
+
+      const result = await runCollection(
+        input.steps.map((step) => ({
+          name: step.name,
+          request: {
+            method: step.request.method,
+            url: step.request.url,
+            headers: step.request.headers,
+            query: step.request.query,
+            body: step.request.body,
+            timeoutMs: step.request.timeoutMs,
+            followRedirects: step.request.followRedirects,
+          },
+          assert: step.assert
+            ? {
+                status: step.assert.status,
+                headerContains: step.assert.headerContains,
+                bodyContains: step.assert.bodyContains,
+                jsonPath: step.assert.jsonPath,
+              }
+            : undefined,
+        })),
+        config,
+        sessionState,
+        input.continueOnError ?? false
+      );
+
+      const structuredContent: Record<string, unknown> = {
+        pass: result.pass,
+        stepsExecuted: result.stepsExecuted,
+        stepsPassed: result.stepsPassed,
+        stepsFailed: result.stepsFailed,
+        steps: result.steps,
+      };
+
+      const summary = result.pass
+        ? `Collection passed: ${result.stepsPassed}/${result.stepsExecuted} steps succeeded.`
+        : `Collection failed: ${result.stepsFailed}/${result.stepsExecuted} steps failed.`;
+
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: summary,
+          },
+        ],
+        structuredContent,
+      };
+    }
+  );
+
+  const AuthSetInputSchema = {
+    headers: z
+      .record(z.string(), z.string())
+      .describe('Headers to set for this session (e.g., {"Authorization": "Bearer token"})'),
+  };
+
+  server.registerTool(
+    'api.auth.set',
+    {
+      title: 'Set Auth Headers',
+      description:
+        'Set authentication headers that will be automatically included in all subsequent ' +
+        'api.request and api.collection.run calls within this session.',
+      inputSchema: AuthSetInputSchema,
+    },
+    async (input, extra) => {
+      const sessionState = getSessionState(sessionStore, extra.sessionId);
+      const setHeaders = setAuthHeaders(sessionState, input.headers);
+
+      const structuredContent: Record<string, unknown> = {
+        headersSet: setHeaders,
+        totalAuthHeaders: Object.keys(sessionState.authHeaders).length,
+      };
+
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: `Auth headers set: ${setHeaders.join(', ')}`,
+          },
+        ],
+        structuredContent,
+      };
+    }
+  );
+
+  const AuthClearInputSchema = {
+    headers: z
+      .array(z.string())
+      .optional()
+      .describe('Specific header names to clear (if omitted, clears all auth headers)'),
+  };
+
+  server.registerTool(
+    'api.auth.clear',
+    {
+      title: 'Clear Auth Headers',
+      description:
+        'Clear authentication headers from this session. ' +
+        'If no header names are specified, all auth headers are cleared.',
+      inputSchema: AuthClearInputSchema,
+    },
+    async (input, extra) => {
+      const sessionState = getSessionState(sessionStore, extra.sessionId);
+      const clearedHeaders = clearAuthHeaders(sessionState, input.headers);
+
+      const structuredContent: Record<string, unknown> = {
+        headersCleared: clearedHeaders,
+        remainingAuthHeaders: Object.keys(sessionState.authHeaders).length,
+      };
+
+      const message =
+        clearedHeaders.length > 0
+          ? `Auth headers cleared: ${clearedHeaders.join(', ')}`
+          : 'No auth headers to clear.';
+
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: message,
           },
         ],
         structuredContent,

@@ -32,12 +32,12 @@ function createTransportRegistry(): TransportRegistry {
 
 const globalTransports = createTransportRegistry();
 
-function createMcpServer(config: ServerConfig): McpServer {
+function createMcpServer(config: ServerConfig, sessionStore: SessionStore): McpServer {
   const server = new McpServer({
     name: 'mcp-api-testing-server',
     version: '1.0.0',
   });
-  registerTools(server, config);
+  registerTools(server, config, sessionStore);
   return server;
 }
 
@@ -73,7 +73,7 @@ export function createHttpHandlers(
           }
         };
 
-        const server = createMcpServer(config);
+        const server = createMcpServer(config, sessionStore);
         await server.connect(transport);
       } else {
         res.status(400).json({
